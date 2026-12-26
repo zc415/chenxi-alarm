@@ -2,15 +2,13 @@
 
 光影律动离线闹钟 Android APK — 24 小时可拖拽昼夜表盘、渐进式晨光唤醒、四大防赖床仪式、五轨环境声景混音台、曜石翻页床头台钟。
 
-## 下载安卓安装包（APK）
+## 免登录直接下载（Android APK）
 
-- **直接下载链接**：[`ChenxiAlarm-v1.2.0.apk`（221 KB）](https://github.com/zc415/chenxi-alarm/raw/main/ChenxiAlarm-v1.2.0.apk)
-- **文件详情页**：[查看 `ChenxiAlarm-v1.2.0.apk`](https://github.com/zc415/chenxi-alarm/blob/main/ChenxiAlarm-v1.2.0.apk)
+- **直接下载链接**：[ChenxiAlarm-v1.2.0.apk（221 KB，免登录直链）](https://raw.githubusercontent.com/zc415/chenxi-alarm/main/ChenxiAlarm-v1.2.0.apk)
+- **文件详情页**：[查看 ChenxiAlarm-v1.2.0.apk](https://github.com/zc415/chenxi-alarm/blob/main/ChenxiAlarm-v1.2.0.apk)
 - **包名**：`com.chenxi.alarm` · 版本 `1.2.0`（`versionCode 3`）
 - **兼容系统**：Android 7.0 – 15/16（API 24–35），已通过 v2 / v3 签名校验
 - **SHA-256**：`9bc41ffd485944441e2d9c8769d4cd415f16218a20c394ae4619b95929d712aa`
-
-> 提示：本仓库当前为 **私密仓库（Private）**，在手机浏览器打开上述链接时请先登录你的 GitHub 账号 `zc415` 即可直接下载安装。如需免登录公开直链，可在 GitHub 仓库 Settings 中切换 Visibility，或在对话中让我协助发布。
 
 ## 内置音乐库（26 首离线合成 + 本地音频导入）
 
