@@ -1,0 +1,3966 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>晨曦 · 司晨 — 光影律动闹钟</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e07a38' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 17h18'/%3E%3Cpath d='M6.5 17a5.5 5.5 0 0 1 11 0' fill='%23e07a38' fill-opacity='0.25'/%3E%3Cpath d='M12 5v3M6.3 8.3l1.8 1.8M17.7 8.3l-1.8 1.8'/%3E%3C/svg%3E" />
+  <script src="tailwindcss.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .font-serif-poetic {
+      font-family: Georgia, "Songti SC", "Noto Serif SC", "STSong", ui-serif, serif;
+    }
+
+    .font-num {
+      font-family: "SF Pro Display", "Helvetica Neue", "DIN Alternate", ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.025em;
+    }
+
+    /* Subtle tactile hardware grain overlay */
+    .grain-layer {
+      background-image: radial-gradient(rgba(128, 128, 128, 0.055) 1px, transparent 0);
+      background-size: 20px 20px;
+      pointer-events: none;
+    }
+
+    /* Spring transition utility */
+    .ease-spring {
+      transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Tactile toggle switch */
+    .toggle-track {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      border-radius: 9999px;
+      transition: background-color 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .toggle-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+    .toggle-track[data-checked="true"] .toggle-thumb {
+      transform: translateX(20px);
+    }
+
+    /* Range slider styling */
+    input[type="range"].tactile-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].tactile-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #e07a38;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+      transition: transform 0.16s ease;
+    }
+    input[type="range"].tactile-range::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].tactile-range::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #e07a38;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+      cursor: pointer;
+    }
+
+    /* Dial handle interaction */
+    #dial-svg {
+      touch-action: none;
+      user-select: none;
+    }
+    .dial-handle-group {
+      cursor: grab;
+    }
+    .dial-handle-group:active {
+      cursor: grabbing;
+    }
+
+    /* View enter animation */
+    @keyframes viewFadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .view-panel {
+      animation: viewFadeUp 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Modal pop animation */
+    @keyframes modalReveal {
+      from {
+        opacity: 0;
+        transform: scale(0.96) translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .modal-card {
+      animation: modalReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Subtle shake for wrong answer */
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .shake {
+      animation: gentleShake 0.36s ease;
+    }
+
+    /* Split-flap flip clock styling (Standby mode) */
+    .flip-tile {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, #1d2026 0%, #171a1f 49.5%, #111317 50.5%, #1a1d23 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      border-radius: 18px;
+      color: #f4efe6;
+      overflow: hidden;
+      perspective: 600px;
+    }
+    .flip-tile::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 2px;
+      background: rgba(0, 0, 0, 0.72);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+    @keyframes flipPulse {
+      0% { transform: rotateX(0deg) scale(1); filter: brightness(1); }
+      35% { transform: rotateX(-16deg) scale(0.985); filter: brightness(0.84); }
+      100% { transform: rotateX(0deg) scale(1); filter: brightness(1); }
+    }
+    .flip-tile.flipping {
+      animation: flipPulse 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Hide scrollbar on compact mobile tab strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Wave bar preview */
+    @keyframes barDance {
+      0%, 100% { transform: scaleY(0.32); }
+      50% { transform: scaleY(1); }
+    }
+    .playing-bar {
+      transform-origin: bottom;
+      animation: barDance 0.9s ease-in-out infinite;
+    }
+
+    /* Breathing circle transition */
+    .breath-orb {
+      transition: transform 3.8s cubic-bezier(0.45, 0.05, 0.55, 0.95), box-shadow 1.2s ease, opacity 1s ease;
+    }
+  </style>
+
+  <style id="chenxi-standalone-theme">
+    :root {
+      --background: #141417;
+      --content: #1a1a1f;
+      --card: #1d1d22;
+      --card-border: #2c2c34;
+      --border: #2e2e36;
+      --foreground: #f2efe9;
+      --muted-foreground: #9b9993;
+      --primary: #e8e2d5;
+      --primary-foreground: #181715;
+      --secondary: #2a2a32;
+      --secondary-foreground: #f2efe9;
+      --accent: #e07a38;
+      --link: #e09a64;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --error: #f87171;
+    }
+    :root.light {
+      --background: #f5f2ec;
+      --content: #faf8f4;
+      --card: #fffdf9;
+      --card-border: #e5dfd3;
+      --border: #dfd8ca;
+      --foreground: #1f1c18;
+      --muted-foreground: #746d63;
+      --primary: #24201b;
+      --primary-foreground: #faf8f4;
+      --secondary: #ece6db;
+      --secondary-foreground: #1f1c18;
+      --accent: #d96b27;
+      --link: #c25e1e;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    html, body {
+      overscroll-behavior-y: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    input, textarea {
+      -webkit-user-select: text;
+      user-select: text;
+    }
+  </style>
+  <script>
+    (function(){
+      var pref = null;
+      try { pref = localStorage.getItem('chenxi_theme_pref'); } catch(e){}
+      var isLight = pref ? (pref === 'light') : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+      if (isLight) document.documentElement.classList.add('light');
+      window.__toggleAppTheme = function() {
+        var nowLight = document.documentElement.classList.toggle('light');
+        try { localStorage.setItem('chenxi_theme_pref', nowLight ? 'light' : 'dark'); } catch(e){}
+        window.dispatchEvent(new Event('themechange'));
+        var ico = document.getElementById('theme-toggle-icon');
+        if (ico) ico.innerHTML = nowLight
+          ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+          : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+      };
+      document.addEventListener('DOMContentLoaded', function() {
+        var btn = document.getElementById('btn-toggle-theme');
+        if (btn) {
+          btn.addEventListener('click', window.__toggleAppTheme);
+          var nowLight = document.documentElement.classList.contains('light');
+          var ico = document.getElementById('theme-toggle-icon');
+          if (ico && nowLight) ico.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+        }
+      });
+    })();
+  </script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] min-h-screen antialiased overflow-x-hidden">
+  <!-- Subtle tactile grain texture -->
+  <div class="grain-layer fixed inset-0 z-0"></div>
+
+  <!-- App Shell -->
+  <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-10 pt-4 sm:pt-6">
+
+    <!-- Top Header -->
+    <header class="flex items-center justify-between gap-2 sm:gap-3 pb-4 sm:pb-5 border-b border-[var(--border)]">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 md:flex-none">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border border-[var(--card-border)] bg-[var(--card)] shadow-sm">
+          <!-- Minimalist Horizon Mark -->
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e07a38" stroke-width="1.8" stroke-linecap="round">
+            <path d="M3 17h18" opacity="0.55" />
+            <path d="M6.5 17a5.5 5.5 0 0 1 11 0" fill="#e07a38" fill-opacity="0.16" />
+            <path d="M12 5v3" />
+            <path d="M6.3 8.3l1.8 1.8" />
+            <path d="M17.7 8.3l-1.8 1.8" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-baseline gap-2">
+            <h1 class="font-serif-poetic text-lg sm:text-xl font-semibold tracking-wide text-[var(--foreground)] leading-none">晨曦</h1>
+            <span class="text-xs text-[var(--muted-foreground)] tracking-widest hidden sm:inline">司晨光影闹钟</span>
+          </div>
+          <p id="header-next-hint" class="text-xs text-[var(--muted-foreground)] mt-1 truncate">正在同步实时时间…</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation Segmented Bar -->
+      <nav aria-label="主导航" class="hidden md:flex items-center p-1 rounded-full bg-[var(--card)] border border-[var(--card-border)] shadow-sm">
+        <button data-tab="dial" class="nav-tab px-4 py-1.5 rounded-full text-xs font-medium transition-all ease-spring whitespace-nowrap cursor-pointer">表盘</button>
+        <button data-tab="alarms" class="nav-tab px-4 py-1.5 rounded-full text-xs font-medium transition-all ease-spring whitespace-nowrap cursor-pointer">闹钟</button>
+        <button data-tab="nap" class="nav-tab px-4 py-1.5 rounded-full text-xs font-medium transition-all ease-spring whitespace-nowrap cursor-pointer">小憩</button>
+        <button data-tab="sound" class="nav-tab px-4 py-1.5 rounded-full text-xs font-medium transition-all ease-spring whitespace-nowrap cursor-pointer">声景</button>
+      </nav>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+                <button id="btn-toggle-theme" title="切换深色/浅色主题"
+          class="inline-flex items-center justify-center w-8 h-8 rounded-full text-xs bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)] hover:opacity-90 active:scale-95 transition cursor-pointer">
+          <svg id="theme-toggle-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+        </button>
+        <button id="btn-open-standby" title="进入床头台钟模式"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-[var(--card)] border border-[var(--card-border)] text-[var(--foreground)] hover:opacity-90 active:scale-95 transition cursor-pointer">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="5" width="20" height="14" rx="3" />
+            <path d="M12 9v3l2 1.5" />
+          </svg>
+          <span class="hidden sm:inline">床头台钟</span>
+        </button>
+        <button id="btn-demo-wake" title="立即预览渐进晨光唤醒与防赖床任务"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium text-white transition active:scale-95 cursor-pointer shadow-sm"
+          style="background: linear-gradient(135deg, #e07a38 0%, #c85c27 100%);">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+          <span>试响唤醒</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Mobile Navigation Strip -->
+    <nav aria-label="移动端导航" class="md:hidden flex items-center gap-1.5 pt-3 pb-1 overflow-x-auto no-scrollbar">
+      <button data-tab="dial" class="nav-tab px-4 py-1.5 rounded-full text-xs font-medium transition-all ease-spring whitespace-nowrap shrink-0 cursor-pointer">表盘</button>
+      <button data-tab="alarms" class="nav-tab px-4 py-1.5 rounded-full text-xs font-medium transition-all ease-spring whitespace-nowrap shrink-0 cursor-pointer">闹钟</button>
+      <button data-tab="nap" class="nav-tab px-4 py-1.5 rounded-full text-xs font-medium transition-all ease-spring whitespace-nowrap shrink-0 cursor-pointer">小憩</button>
+      <button data-tab="sound" class="nav-tab px-4 py-1.5 rounded-full text-xs font-medium transition-all ease-spring whitespace-nowrap shrink-0 cursor-pointer">声景</button>
+    </nav>
+
+    <!-- Main Content Container -->
+    <main class="mt-5 sm:mt-6">
+
+      <!-- ================= VIEW 1: DIAL ================= -->
+      <section id="view-dial" class="view-panel">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+          <!-- Left Column: Interactive 24H Celestial Horizon Dial -->
+          <div class="lg:col-span-7 flex flex-col items-center">
+            <div class="w-full max-w-[500px] rounded-3xl bg-[var(--card)] border border-[var(--card-border)] p-4 sm:p-6 shadow-sm">
+              <!-- Dial Mode Bar -->
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="inline-flex items-center p-0.5 rounded-full border border-[var(--border)] bg-[var(--background)]">
+                  <button id="dial-mode-alarm" class="px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer">拖拽定闹</button>
+                  <button id="dial-mode-live" class="px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer">实时天象</button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="btn-tick-sound" title="切换拨盘机械微音"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+                    <svg id="tick-icon-on" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                      <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    </svg>
+                    <svg id="tick-icon-off" class="hidden" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                      <path d="M11 5L6 9H2v6h4l5 4V5z" />
+                      <path d="M23 9l-6 6M17 9l6 6" />
+                    </svg>
+                    <span id="tick-label">表声</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Dial Visual Container (Canvas sky + SVG precision bezel) -->
+              <div class="relative mx-auto aspect-square w-full max-w-[390px]">
+                <!-- Ambient Sky Dome Canvas positioned precisely behind inner circle -->
+                <canvas id="sky-canvas" width="420" height="420"
+                  class="absolute inset-0 w-full h-full pointer-events-none rounded-full"></canvas>
+
+                <!-- Center Readout Overlay -->
+                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <div id="dial-center-disc"
+                    class="w-[54%] h-[54%] rounded-full flex flex-col items-center justify-center text-center px-3 backdrop-blur-md transition-colors duration-500">
+                    <span id="dial-phase-label" class="text-xs font-medium tracking-wide opacity-90">破晓时分</span>
+                    <div id="dial-time-readout" class="font-num text-4xl sm:text-5xl font-semibold tracking-tight leading-none my-1.5">07:00</div>
+                    <span id="dial-sub-readout" class="text-xs opacity-85 font-num">距此刻 6 小时 30 分</span>
+                  </div>
+                </div>
+
+                <!-- Interactive SVG Bezel & Draggable Sun Handle -->
+                <svg id="dial-svg" viewBox="0 0 420 420" class="relative z-10 w-full h-full" role="slider"
+                  aria-label="24小时光影表盘闹钟时间调节" aria-valuemin="0" aria-valuemax="1439" tabindex="0">
+                  <defs>
+                    <linearGradient id="span-arc-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.7" />
+                      <stop offset="50%" stop-color="#f59e0b" stop-opacity="0.92" />
+                      <stop offset="100%" stop-color="#e07a38" stop-opacity="1" />
+                    </linearGradient>
+                    <filter id="handle-shadow" x="-50%" y="-50%" width="200%" height="200%">
+                      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.32" />
+                    </filter>
+                  </defs>
+
+                  <!-- Outer bezel hairline -->
+                  <circle cx="210" cy="210" r="196" fill="none" stroke="var(--border)" stroke-width="1" opacity="0.7" />
+                  <circle cx="210" cy="210" r="176" fill="none" stroke="var(--border)" stroke-width="1" opacity="0.35" />
+
+                  <!-- Generated Ticks & Hour Numerals -->
+                  <g id="dial-ticks"></g>
+
+                  <!-- Live Seconds sweep ring (subtle thin track visible in live mode) -->
+                  <circle id="dial-seconds-arc" cx="210" cy="210" r="122" fill="none" stroke="#e07a38"
+                    stroke-width="2" stroke-linecap="round" stroke-dasharray="766.55" stroke-dashoffset="766.55"
+                    transform="rotate(-90 210 210)" opacity="0" />
+
+                  <!-- Span arc from NOW to Alarm -->
+                  <path id="dial-span-arc" fill="none" stroke="url(#span-arc-grad)" stroke-width="6"
+                    stroke-linecap="round" />
+
+                  <!-- Current Time Anchor Dot (NOW) -->
+                  <g id="dial-now-marker">
+                    <circle id="dial-now-outer" cx="210" cy="386" r="7" fill="var(--card)" stroke="#0ea5e9" stroke-width="2.5" />
+                    <circle id="dial-now-inner" cx="210" cy="386" r="2.5" fill="#0ea5e9" />
+                  </g>
+
+                  <!-- Invisible wider hit ring for easy drag/tap on mobile -->
+                  <circle id="dial-hit-ring" cx="210" cy="210" r="176" fill="none" stroke="transparent"
+                    stroke-width="46" class="cursor-pointer" />
+
+                  <!-- Draggable Alarm Handle -->
+                  <g id="dial-handle" class="dial-handle-group" filter="url(#handle-shadow)">
+                    <circle id="dial-handle-ring" cx="210" cy="34" r="18" fill="#e07a38" stroke="#fff7ed" stroke-width="3" />
+                    <circle id="dial-handle-core" cx="210" cy="34" r="6" fill="#fef3c7" />
+                  </g>
+                </svg>
+              </div>
+
+              <!-- Fine Adjust & Quick Add Controls -->
+              <div class="mt-3 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border)]">
+                <div class="flex items-center gap-1">
+                  <button data-nudge="-15" class="dial-nudge px-2.5 py-1.5 rounded-lg text-xs font-num font-medium bg-[var(--background)] border border-[var(--border)] hover:opacity-80 active:scale-95 transition cursor-pointer">-15m</button>
+                  <button data-nudge="-1" class="dial-nudge px-2.5 py-1.5 rounded-lg text-xs font-num font-medium bg-[var(--background)] border border-[var(--border)] hover:opacity-80 active:scale-95 transition cursor-pointer">-1m</button>
+                  <button data-nudge="1" class="dial-nudge px-2.5 py-1.5 rounded-lg text-xs font-num font-medium bg-[var(--background)] border border-[var(--border)] hover:opacity-80 active:scale-95 transition cursor-pointer">+1m</button>
+                  <button data-nudge="15" class="dial-nudge px-2.5 py-1.5 rounded-lg text-xs font-num font-medium bg-[var(--background)] border border-[var(--border)] hover:opacity-80 active:scale-95 transition cursor-pointer">+15m</button>
+                </div>
+                <button id="btn-quick-save-alarm"
+                  class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 active:scale-95 transition cursor-pointer">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                  <span id="quick-save-label">存入 07:00 闹钟</span>
+                </button>
+              </div>
+
+              <!-- 90-Minute Sleep Cycle Resonance Chips -->
+              <div class="mt-4">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-medium text-[var(--muted-foreground)]">睡眠周期智能契合（含约 14 分钟入睡缓冲）</span>
+                  <span class="text-xs text-[var(--muted-foreground)]">点击直达</span>
+                </div>
+                <div id="sleep-cycle-chips" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Next Alarm Spotlight & Queue -->
+          <div class="lg:col-span-5 flex flex-col gap-5">
+            <!-- Next Alarm Spotlight -->
+            <div id="next-alarm-spotlight"
+              class="rounded-3xl bg-[var(--card)] border border-[var(--card-border)] p-5 sm:p-6 shadow-sm relative overflow-hidden">
+              <!-- Subtle warm corner dawn sheen -->
+              <div class="pointer-events-none absolute -top-16 -right-16 w-44 h-44 rounded-full opacity-20"
+                style="background: radial-gradient(circle, #e07a38 0%, transparent 70%);"></div>
+
+              <div class="relative z-10">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span class="text-xs font-medium tracking-wider text-[var(--muted-foreground)]">下一次唤醒</span>
+                  <span id="spotlight-countdown" class="font-num text-xs font-medium px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">--:--:--</span>
+                </div>
+
+                <div id="spotlight-content"></div>
+              </div>
+            </div>
+
+            <!-- Compact Active Alarms Queue -->
+            <div class="rounded-3xl bg-[var(--card)] border border-[var(--card-border)] p-5 sm:p-6 shadow-sm">
+              <div class="flex items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 class="text-sm font-semibold text-[var(--foreground)]">我的闹钟队列</h2>
+                  <p id="queue-summary" class="text-xs text-[var(--muted-foreground)] mt-0.5">共 0 个启用中</p>
+                </div>
+                <button id="btn-go-all-alarms" class="text-xs font-medium text-[var(--link)] hover:opacity-80 transition cursor-pointer">
+                  管理全部 →
+                </button>
+              </div>
+              <div id="dial-alarm-queue" class="divide-y divide-[var(--border)]"></div>
+              <button id="btn-new-alarm-dial"
+                class="mt-4 w-full py-2.5 rounded-2xl text-xs font-medium border border-dashed border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--background)] transition cursor-pointer flex items-center justify-center gap-1.5">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                <span>定制新闹钟</span>
+              </button>
+            </div>
+
+            <!-- Poetic Circadian Whisper -->
+            <div class="px-2 flex items-start gap-2.5 text-xs text-[var(--muted-foreground)]">
+              <svg class="shrink-0 mt-0.5 opacity-70" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#e07a38" stroke-width="1.8" stroke-linecap="round">
+                <path d="M12 3a9 9 0 0 0 0 18 7 7 0 0 1 0-18z" />
+              </svg>
+              <p id="poetic-quote" class="font-serif-poetic leading-relaxed">晨光不催促赶路的人，只轻声唤醒准备出发的心。</p>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ================= VIEW 2: ALARMS ================= -->
+      <section id="view-alarms" class="view-panel hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h2 class="text-lg font-semibold text-[var(--foreground)]">全部闹钟</h2>
+            <p id="alarms-page-subtitle" class="text-xs text-[var(--muted-foreground)] mt-0.5">定制专属铃音、渐亮晨光时长与防赖床仪式</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-reset-demo-alarms"
+              class="px-3 py-2 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+              恢复示例
+            </button>
+            <button id="btn-create-alarm"
+              class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 active:scale-95 transition cursor-pointer shadow-sm">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              <span>新建闹钟</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="alarms-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- ================= VIEW 3: POWER NAP ================= -->
+      <section id="view-nap" class="view-panel hidden">
+        <div class="max-w-2xl mx-auto">
+          <div class="rounded-3xl bg-[var(--card)] border border-[var(--card-border)] p-6 sm:p-8 shadow-sm text-center">
+            <span class="text-xs font-medium tracking-widest text-[var(--muted-foreground)]">午后呼吸小憩</span>
+            <h2 class="font-serif-poetic text-xl font-semibold mt-1 mb-6 text-[var(--foreground)]">把二十分钟留给安静的深呼吸</h2>
+
+            <!-- Radial Nap Countdown SVG -->
+            <div class="relative mx-auto w-60 h-60 sm:w-64 sm:h-64 flex items-center justify-center mb-6">
+              <svg viewBox="0 0 260 260" class="w-full h-full">
+                <circle cx="130" cy="130" r="110" fill="none" stroke="var(--border)" stroke-width="8" opacity="0.5" />
+                <circle id="nap-progress-ring" cx="130" cy="130" r="110" fill="none" stroke="#e07a38"
+                  stroke-width="8" stroke-linecap="round" stroke-dasharray="691.15" stroke-dashoffset="0"
+                  transform="rotate(-90 130 130)" class="transition-all duration-300" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <div id="nap-countdown-display" class="font-num text-5xl font-semibold tracking-tight text-[var(--foreground)]">20:00</div>
+                <span id="nap-status-label" class="text-xs text-[var(--muted-foreground)] mt-2">NASA 宇航小憩 · 恢复敏锐度</span>
+              </div>
+            </div>
+
+            <!-- Science-backed Nap Presets -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-5">
+              <button data-nap="15" class="nap-preset p-3 rounded-2xl border border-[var(--border)] bg-[var(--background)] hover:opacity-90 transition cursor-pointer text-left">
+                <div class="font-num text-sm font-semibold text-[var(--foreground)]">15 分钟</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">灵感快充</div>
+              </button>
+              <button data-nap="20" class="nap-preset p-3 rounded-2xl border border-[var(--border)] bg-[var(--background)] hover:opacity-90 transition cursor-pointer text-left">
+                <div class="font-num text-sm font-semibold text-[var(--foreground)]">20 分钟</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">宇航小憩</div>
+              </button>
+              <button data-nap="30" class="nap-preset p-3 rounded-2xl border border-[var(--border)] bg-[var(--background)] hover:opacity-90 transition cursor-pointer text-left">
+                <div class="font-num text-sm font-semibold text-[var(--foreground)]">30 分钟</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">深度回血</div>
+              </button>
+              <button data-nap="90" class="nap-preset p-3 rounded-2xl border border-[var(--border)] bg-[var(--background)] hover:opacity-90 transition cursor-pointer text-left">
+                <div class="font-num text-sm font-semibold text-[var(--foreground)]">90 分钟</div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5">完整周期</div>
+              </button>
+            </div>
+
+            <!-- Custom duration + ambience -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 py-4 px-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] mb-6 text-left">
+              <label class="w-full sm:w-1/2 flex flex-col gap-1.5">
+                <div class="flex justify-between text-xs text-[var(--muted-foreground)]">
+                  <span>自定义时长</span>
+                  <span id="nap-slider-val" class="font-num font-medium text-[var(--foreground)]">20 分钟</span>
+                </div>
+                <input id="nap-duration-slider" type="range" min="1" max="120" value="20" class="tactile-range w-full bg-[var(--border)]" />
+              </label>
+              <label class="w-full sm:w-1/2 flex flex-col gap-1.5">
+                <span class="text-xs text-[var(--muted-foreground)]">小憩伴眠底噪</span>
+                <select id="nap-ambience-select" class="text-xs px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] outline-none cursor-pointer">
+                  <option value="none">保持安静</option>
+                  <option value="rain">细雨敲窗</option>
+                  <option value="wind">林海微风</option>
+                  <option value="bowl">远山颂钵</option>
+                </select>
+              </label>
+            </div>
+
+            <!-- Nap Controls -->
+            <div class="flex flex-wrap items-center justify-center gap-3">
+              <button id="btn-nap-toggle"
+                class="px-7 py-2.5 rounded-full text-sm font-medium text-white transition active:scale-95 cursor-pointer shadow-sm"
+                style="background: linear-gradient(135deg, #e07a38 0%, #c85c27 100%);">
+                开始小憩
+              </button>
+              <button id="btn-nap-reset"
+                class="px-5 py-2.5 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:opacity-80 transition cursor-pointer">
+                重置
+              </button>
+              <button id="btn-nap-test-finish"
+                class="px-4 py-2.5 rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition cursor-pointer">
+                试听结束唤醒
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= VIEW 4: SOUNDSCAPE MIXER ================= -->
+      <section id="view-sound" class="view-panel hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Left Visualizer + Master Controls -->
+          <div class="lg:col-span-5 rounded-3xl bg-[var(--card)] border border-[var(--card-border)] p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h2 class="text-base font-semibold text-[var(--foreground)]">自然声景混音台</h2>
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5">实时 Web Audio 合成 · 无需联网音源</p>
+              </div>
+              <button id="btn-mixer-master"
+                class="px-4 py-1.5 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:opacity-90 active:scale-95 transition cursor-pointer">
+                开始播放
+              </button>
+            </div>
+
+            <!-- Organic Audio Spectrum Canvas -->
+            <div class="rounded-2xl border border-[var(--border)] bg-[var(--background)] overflow-hidden mb-5">
+              <canvas id="mixer-canvas" width="440" height="160" class="w-full h-36 block"></canvas>
+            </div>
+
+            <!-- Mood Presets -->
+            <div class="mb-5">
+              <span class="text-xs font-medium text-[var(--muted-foreground)] block mb-2">氛围预设</span>
+              <div class="grid grid-cols-2 gap-2">
+                <button data-preset="rainyStudy" class="sound-preset px-3 py-2 rounded-xl text-xs font-medium border border-[var(--border)] bg-[var(--background)] hover:opacity-85 transition cursor-pointer text-left">雨夜读书</button>
+                <button data-preset="forestCamp" class="sound-preset px-3 py-2 rounded-xl text-xs font-medium border border-[var(--border)] bg-[var(--background)] hover:opacity-85 transition cursor-pointer text-left">深林露营</button>
+                <button data-preset="zenTemple" class="sound-preset px-3 py-2 rounded-xl text-xs font-medium border border-[var(--border)] bg-[var(--background)] hover:opacity-85 transition cursor-pointer text-left">山寺冥想</button>
+                <button data-preset="silent" class="sound-preset px-3 py-2 rounded-xl text-xs font-medium border border-[var(--border)] bg-[var(--background)] hover:opacity-85 transition cursor-pointer text-left">全部归零</button>
+              </div>
+            </div>
+
+            <!-- Master Volume & Sleep Timer -->
+            <div class="pt-4 border-t border-[var(--border)] space-y-4">
+              <div>
+                <div class="flex justify-between text-xs mb-1.5">
+                  <span class="text-[var(--muted-foreground)]">主音量</span>
+                  <span id="mixer-master-vol-val" class="font-num font-medium text-[var(--foreground)]">70%</span>
+                </div>
+                <input id="mixer-master-vol" type="range" min="0" max="100" value="70" class="tactile-range w-full bg-[var(--border)]" />
+              </div>
+
+              <div>
+                <div class="flex justify-between items-center text-xs mb-2">
+                  <span class="text-[var(--muted-foreground)]">睡眠定时渐隐关闭</span>
+                  <span id="sleep-timer-countdown" class="font-num font-medium text-[var(--foreground)]">未开启</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5">
+                  <button data-timer="0" class="sleep-timer-btn py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer">关闭</button>
+                  <button data-timer="15" class="sleep-timer-btn py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer font-num">15m</button>
+                  <button data-timer="30" class="sleep-timer-btn py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer font-num">30m</button>
+                  <button data-timer="60" class="sleep-timer-btn py-1.5 rounded-lg text-xs border border-[var(--border)] bg-[var(--background)] cursor-pointer font-num">60m</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Track Faders -->
+          <div class="lg:col-span-7 rounded-3xl bg-[var(--card)] border border-[var(--card-border)] p-6 shadow-sm">
+            <div class="mb-4">
+              <h3 class="text-sm font-semibold text-[var(--foreground)]">五轨环境声调音</h3>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">拖动任一轨道即可实时混入当前声场</p>
+            </div>
+            <div id="mixer-tracks" class="space-y-4"></div>
+          </div>
+        </div>
+
+        <!-- Ringtone & Music Gallery (iOS Series + Nature + Local Import) -->
+        <div class="mt-6 rounded-3xl bg-[var(--card)] border border-[var(--card-border)] p-5 sm:p-6 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-base font-semibold text-[var(--foreground)]">铃音音乐库 · iOS 与各大厂商经典</h3>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">内置 26 首离线合成旋律（iOS / 三星 / 小米 / 华为 / 诺基亚 / 谷歌等），并支持导入本地音频</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex items-center flex-wrap p-0.5 rounded-2xl sm:rounded-full border border-[var(--border)] bg-[var(--background)]">
+                <button type="button" data-lib-cat="ios" class="lib-cat-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap">iOS 经典</button>
+                <button type="button" data-lib-cat="brands" class="lib-cat-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap">各大厂商</button>
+                <button type="button" data-lib-cat="nature" class="lib-cat-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap">自然禅意</button>
+                <button type="button" data-lib-cat="custom" class="lib-cat-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer whitespace-nowrap">本地音乐</button>
+              </div>
+              <label class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium border border-[#e07a38] text-[#e07a38] hover:bg-[#e07a38]/10 transition cursor-pointer">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                <span>导入音频</span>
+                <input id="custom-audio-input" type="file" accept="audio/*" class="hidden" />
+              </label>
+            </div>
+          </div>
+          <div id="music-library-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ================= ALARM EDITOR MODAL ================= -->
+  <div id="editor-modal" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-sm overflow-y-auto">
+    <div class="modal-card w-full max-w-lg rounded-3xl bg-[var(--card)] border border-[var(--card-border)] shadow-2xl overflow-hidden my-auto">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-[var(--border)]">
+        <h3 id="editor-title" class="text-base font-semibold text-[var(--foreground)]">新建闹钟</h3>
+        <button id="btn-editor-close" class="w-8 h-8 rounded-full flex items-center justify-center hover:bg-[var(--background)] text-[var(--muted-foreground)] cursor-pointer" aria-label="关闭">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <div class="px-6 py-5 space-y-5 max-h-[75vh] overflow-y-auto">
+        <!-- Time picker -->
+        <div class="flex items-center justify-center gap-3 py-3 rounded-2xl bg-[var(--background)] border border-[var(--border)]">
+          <input id="editor-time" type="time" value="07:00"
+            class="font-num text-4xl font-semibold bg-transparent text-[var(--foreground)] outline-none cursor-pointer" />
+          <div class="flex flex-col gap-1">
+            <button type="button" data-ed-nudge="5" class="ed-nudge px-2 py-0.5 rounded text-xs bg-[var(--card)] border border-[var(--border)] cursor-pointer font-num">+5m</button>
+            <button type="button" data-ed-nudge="-5" class="ed-nudge px-2 py-0.5 rounded text-xs bg-[var(--card)] border border-[var(--border)] cursor-pointer font-num">-5m</button>
+          </div>
+        </div>
+
+        <!-- Label -->
+        <div>
+          <label class="text-xs font-medium text-[var(--muted-foreground)] block mb-1.5" for="editor-label">闹钟标签</label>
+          <input id="editor-label" type="text" maxlength="24" placeholder="例如：晨间手冲与拉伸"
+            class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] outline-none focus:border-[#e07a38]" />
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <button type="button" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">早起晨跑</button>
+            <button type="button" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">工作日早起</button>
+            <button type="button" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">阅读与复盘</button>
+            <button type="button" class="label-chip px-2.5 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">睡前准备</button>
+          </div>
+        </div>
+
+        <!-- Repeat days -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">重复周期</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-days="1,2,3,4,5" class="day-group text-xs text-[var(--link)] hover:opacity-80 cursor-pointer">工作日</button>
+              <span class="text-[var(--border)]">|</span>
+              <button type="button" data-days="0,6" class="day-group text-xs text-[var(--link)] hover:opacity-80 cursor-pointer">周末</button>
+              <span class="text-[var(--border)]">|</span>
+              <button type="button" data-days="0,1,2,3,4,5,6" class="day-group text-xs text-[var(--link)] hover:opacity-80 cursor-pointer">每天</button>
+              <span class="text-[var(--border)]">|</span>
+              <button type="button" data-days="" class="day-group text-xs text-[var(--link)] hover:opacity-80 cursor-pointer">仅一次</button>
+            </div>
+          </div>
+          <div id="editor-days" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+
+        <!-- Ringtone -->
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-medium text-[var(--muted-foreground)]">唤醒铃音（点击试听）</span>
+            <div class="flex flex-wrap items-center gap-1">
+              <button type="button" data-ed-cat="ios" class="ed-cat-btn px-2.5 py-0.5 rounded-full text-xs border transition cursor-pointer whitespace-nowrap">iOS 经典</button>
+              <button type="button" data-ed-cat="brands" class="ed-cat-btn px-2.5 py-0.5 rounded-full text-xs border transition cursor-pointer whitespace-nowrap">各大厂商</button>
+              <button type="button" data-ed-cat="nature" class="ed-cat-btn px-2.5 py-0.5 rounded-full text-xs border transition cursor-pointer whitespace-nowrap">自然</button>
+              <button type="button" data-ed-cat="custom" class="ed-cat-btn px-2.5 py-0.5 rounded-full text-xs border transition cursor-pointer whitespace-nowrap">本地</button>
+            </div>
+          </div>
+          <div id="editor-ringtones" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- Sunrise ramp + Challenge -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="text-xs font-medium text-[var(--muted-foreground)] block mb-1.5" for="editor-sunrise">晨光渐亮时长</label>
+            <select id="editor-sunrise" class="w-full px-3 py-2 rounded-xl text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] outline-none cursor-pointer">
+              <option value="0">直接响铃</option>
+              <option value="5">提前 5 分钟渐亮</option>
+              <option value="15" selected>提前 15 分钟渐亮</option>
+              <option value="30">提前 30 分钟渐亮</option>
+            </select>
+          </div>
+          <div class="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] self-end h-[38px]">
+            <span class="text-xs font-medium text-[var(--foreground)]">递减贪睡契约</span>
+            <button type="button" id="editor-snooze-toggle" class="toggle-track" data-checked="true" aria-label="开关递减贪睡">
+              <span class="toggle-thumb bg-white"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Wake Challenge -->
+        <div>
+          <span class="text-xs font-medium text-[var(--muted-foreground)] block mb-2">防赖床唤醒仪式</span>
+          <div id="editor-challenges" class="grid grid-cols-2 gap-2"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-3 px-6 py-4 border-t border-[var(--border)] bg-[var(--background)]">
+        <button id="btn-editor-delete" type="button" class="text-xs font-medium text-[var(--error)] hover:opacity-80 cursor-pointer hidden">删除闹钟</button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="btn-editor-cancel" type="button" class="px-4 py-2 rounded-full text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] cursor-pointer">取消</button>
+          <button id="btn-editor-save" type="button" class="px-5 py-2 rounded-full text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 active:scale-95 transition cursor-pointer">保存闹钟</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= OVERLAY A: BEDSIDE STANDBY MODE ================= -->
+  <div id="standby-overlay" class="fixed inset-0 z-50 hidden flex-col justify-between p-5 sm:p-8 select-none"
+    style="background: #0c0e12; color: #f4efe6;">
+    <!-- Brightness dimmer mask -->
+    <div id="standby-dimmer" class="pointer-events-none fixed inset-0 bg-black z-30 transition-opacity duration-150" style="opacity: 0;"></div>
+
+    <!-- Top Standby Bar -->
+    <div class="relative z-40 flex items-center justify-between gap-3">
+      <div class="inline-flex items-center gap-1 p-1 rounded-full border border-white/10 bg-white/5">
+        <button data-face="flip" class="standby-face-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer">曜石翻页</button>
+        <button data-face="amber" class="standby-face-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer">琥珀夜显</button>
+        <button data-face="analog" class="standby-face-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer">极简表盘</button>
+      </div>
+      <button id="btn-close-standby" class="px-3.5 py-1.5 rounded-full text-xs border border-white/15 bg-white/5 hover:bg-white/10 transition cursor-pointer text-white/80">
+        退出台钟
+      </button>
+    </div>
+
+    <!-- Center Standby Clock Face -->
+    <div class="relative z-20 flex-1 flex flex-col items-center justify-center my-4">
+      <!-- Face 1: Split-Flap Flip Clock -->
+      <div id="standby-face-flip" class="flex flex-col items-center">
+        <div class="flex items-center gap-2 sm:gap-4">
+          <div class="flip-tile w-[76px] h-[108px] sm:w-[138px] sm:h-[186px] font-num text-5xl sm:text-8xl font-semibold" id="flip-hh">08</div>
+          <div class="flex flex-col gap-3 opacity-60">
+            <span class="w-2 h-2 rounded-full bg-amber-300/80"></span>
+            <span class="w-2 h-2 rounded-full bg-amber-300/80"></span>
+          </div>
+          <div class="flip-tile w-[76px] h-[108px] sm:w-[138px] sm:h-[186px] font-num text-5xl sm:text-8xl font-semibold" id="flip-mm">00</div>
+          <div class="flip-tile w-[46px] h-[64px] sm:w-[74px] sm:h-[96px] font-num text-xl sm:text-3xl font-medium self-end mb-1 sm:mb-2 opacity-80" id="flip-ss">00</div>
+        </div>
+      </div>
+
+      <!-- Face 2: Circadian Amber Minimal Digital -->
+      <div id="standby-face-amber" class="hidden flex-col items-center text-center">
+        <div id="amber-time" class="font-num text-7xl sm:text-[132px] font-light tracking-tight leading-none" style="color: #ea7d4b; text-shadow: 0 0 42px rgba(234,125,75,0.22);">08:00</div>
+        <div id="amber-sec" class="font-num text-base tracking-[0.28em] mt-3 opacity-65" style="color: #ea7d4b;">00</div>
+      </div>
+
+      <!-- Face 3: Minimal Analog Nightstand -->
+      <div id="standby-face-analog" class="hidden flex-col items-center">
+        <svg viewBox="0 0 300 300" class="w-64 h-64 sm:w-80 sm:h-80">
+          <circle cx="150" cy="150" r="138" fill="#13161b" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" />
+          <g id="standby-analog-ticks"></g>
+          <line id="standby-hour-hand" x1="150" y1="150" x2="150" y2="82" stroke="#f4efe6" stroke-width="5" stroke-linecap="round" />
+          <line id="standby-min-hand" x1="150" y1="150" x2="150" y2="52" stroke="#f4efe6" stroke-width="3" stroke-linecap="round" />
+          <line id="standby-sec-hand" x1="150" y1="168" x2="150" y2="42" stroke="#e07a38" stroke-width="1.6" stroke-linecap="round" />
+          <circle cx="150" cy="150" r="5" fill="#e07a38" />
+        </svg>
+      </div>
+
+      <p id="standby-date-line" class="mt-6 text-xs sm:text-sm tracking-[0.18em] text-white/55 font-num">12月26日 · 星期六</p>
+    </div>
+
+    <!-- Bottom Standby Bar -->
+    <div class="relative z-40 flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-white/10">
+      <div id="standby-next-alarm" class="inline-flex items-center gap-2 text-xs text-white/70">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#e07a38" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2M5 3L2 6M22 6l-3-3" />
+        </svg>
+        <span>暂无启用闹钟</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="text-xs text-white/50">夜光亮度</span>
+        <input id="standby-brightness" type="range" min="25" max="100" value="100" class="tactile-range w-28 sm:w-36 bg-white/20" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= OVERLAY B: SUNRISE WAKE SIMULATION & CHALLENGE ================= -->
+  <div id="wake-overlay" class="fixed inset-0 z-50 hidden flex-col items-center justify-between overflow-y-auto">
+    <!-- Full-screen Dynamic Sunrise Canvas -->
+    <canvas id="sunrise-canvas" class="fixed inset-0 w-full h-full pointer-events-none"></canvas>
+
+    <!-- Overlay Top Controls -->
+    <div class="relative z-10 w-full max-w-2xl mx-auto px-5 pt-5 flex flex-wrap items-center justify-between gap-2">
+      <div id="wake-mode-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium backdrop-blur-md bg-black/20 text-white border border-white/20">
+        <span>晨光唤醒模拟</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-wake-mute" class="px-3 py-1.5 rounded-full text-xs backdrop-blur-md bg-black/20 text-white border border-white/20 hover:bg-black/30 transition cursor-pointer">
+          静音
+        </button>
+        <button id="btn-wake-close" class="px-3 py-1.5 rounded-full text-xs backdrop-blur-md bg-black/20 text-white border border-white/20 hover:bg-black/30 transition cursor-pointer">
+          结束演示
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Wake Display & Challenge Area -->
+    <div class="relative z-10 w-full max-w-md mx-auto px-5 py-6 flex flex-col items-center text-center my-auto">
+      <div id="wake-phase-caption" class="text-xs font-medium tracking-[0.2em] uppercase opacity-90 mb-2">早安 · 破晓微光</div>
+      <div id="wake-clock-big" class="font-num text-6xl sm:text-7xl font-semibold tracking-tight leading-none mb-2">07:00</div>
+      <div id="wake-alarm-label" class="font-serif-poetic text-lg opacity-90 mb-5">晨间手冲与拉伸</div>
+
+      <!-- Demo controls (only visible when launched from 试响唤醒) -->
+      <div id="wake-demo-bar" class="hidden w-full mb-5 p-3 rounded-2xl backdrop-blur-md bg-black/20 border border-white/15 text-white text-left space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="opacity-85">预览晨光进度</span>
+          <span id="wake-progress-val" class="font-num">0%</span>
+        </div>
+        <input id="wake-sunrise-scrub" type="range" min="0" max="100" value="35" class="tactile-range w-full bg-white/25" />
+        <div class="flex flex-wrap gap-1.5 pt-1">
+          <button data-demo-chal="slide" class="demo-chal-btn px-2.5 py-1 rounded-full text-xs bg-white/15 hover:bg-white/25 cursor-pointer">温柔滑醒</button>
+          <button data-demo-chal="math" class="demo-chal-btn px-2.5 py-1 rounded-full text-xs bg-white/15 hover:bg-white/25 cursor-pointer">算术清醒</button>
+          <button data-demo-chal="breath" class="demo-chal-btn px-2.5 py-1 rounded-full text-xs bg-white/15 hover:bg-white/25 cursor-pointer">节律呼吸</button>
+          <button data-demo-chal="memory" class="demo-chal-btn px-2.5 py-1 rounded-full text-xs bg-white/15 hover:bg-white/25 cursor-pointer">记忆星阵</button>
+        </div>
+      </div>
+
+      <!-- Active Challenge Container -->
+      <div id="wake-challenge-box" class="w-full rounded-3xl p-5 backdrop-blur-xl bg-black/25 border border-white/20 text-white shadow-xl"></div>
+
+      <!-- Smart Snooze Action -->
+      <button id="btn-wake-snooze" class="mt-4 px-5 py-2 rounded-full text-xs font-medium backdrop-blur-md bg-black/20 border border-white/20 text-white/95 hover:bg-black/30 transition cursor-pointer">
+        再眯 9 分钟（剩 3 次）
+      </button>
+    </div>
+
+    <div class="h-6"></div>
+  </div>
+
+  <!-- ================= TOAST NOTIFICATION ================= -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+    <div id="toast-inner" class="px-4 py-2 rounded-full text-xs font-medium bg-[var(--foreground)] text-[var(--background)] shadow-lg whitespace-nowrap"></div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ============================================================
+         CONSTANTS & CATALOGS
+      ============================================================ */
+      const STORAGE_KEY = 'chenxi_alarm_state_v1';
+
+      const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+      const RINGTONES = [
+        // iOS 经典韵律系列（10 首 · 原创 Web Audio 合成致敬经典）
+        { id: 'ios_marimba', category: 'ios', name: '果韵马林巴', desc: 'iOS 风 · 明快木琴经典节奏' },
+        { id: 'ios_radar', category: 'ios', name: '锐利雷达', desc: 'iOS 风 · 清醒脉冲三连音' },
+        { id: 'ios_reflection', category: 'ios', name: '微光倒影', desc: 'iOS 风 · 晶莹铃音轻盈回响' },
+        { id: 'ios_opening', category: 'ios', name: '序曲晨钟', desc: 'iOS 风 · 轻快弹拨经典开场' },
+        { id: 'ios_earlyriser', category: 'ios', name: '破晓早鸟', desc: 'iOS 风 · 睡眠闹铃清澈木琴' },
+        { id: 'ios_harp', category: 'ios', name: '晨星竖琴', desc: 'iOS 风 · 舒展上行竖琴琶音' },
+        { id: 'ios_constellation', category: 'ios', name: '星轨回响', desc: 'iOS 风 · 空灵泛音星辰律动' },
+        { id: 'ios_silk', category: 'ios', name: '丝绸柔波', desc: 'iOS 风 · 丝滑暖电钢渐进和弦' },
+        { id: 'ios_aurora', category: 'ios', name: '北极极光', desc: 'iOS 风 · 宽广清透极光铺底' },
+        { id: 'ios_musicbox', category: 'ios', name: '八音盒序曲', desc: 'iOS 风 · 灵动三拍子星光圆舞' },
+        // 各大厂商经典系列（10 首 · 原创致敬经典气质）
+        { id: 'brand_samsung_morning', category: 'brands', name: '晨花初绽 · 三星风', desc: '致敬晨花 · 温润弦铃舒展晨曲' },
+        { id: 'brand_xiaomi_firefly', category: 'brands', name: '萤火微光 · 小米风', desc: '致敬 MIUI · 灵动卡林巴轻快节拍' },
+        { id: 'brand_huawei_dream', category: 'brands', name: '云端序曲 · 华为风', desc: '致敬鸿蒙 · 大气钢琴与清朗钟音' },
+        { id: 'brand_nokia_classic', category: 'brands', name: '经典跃动 · 诺基亚风', desc: '致敬经典 · 清脆圆舞曲怀旧律动' },
+        { id: 'brand_pixel_dawn', category: 'brands', name: '几何晨韵 · 谷歌风', desc: '致敬 Pixel · 极简几何合成弹拨' },
+        { id: 'brand_oppo_breeze', category: 'brands', name: '清风律动 · OPPO风', desc: '致敬 ColorOS · 轻盈竖琴与清风笛' },
+        { id: 'brand_vivo_starlight', category: 'brands', name: '澄澈星辉 · vivo风', desc: '致敬 OriginOS · 琉璃钟声与暖光铺底' },
+        { id: 'brand_oneplus_pulse', category: 'brands', name: '极简脉冲 · 一加风', desc: '致敬氢氧 · 克制清透现代律动' },
+        { id: 'brand_sony_xperia', category: 'brands', name: '静谧琥珀 · 索尼风', desc: '致敬 Xperia · 和风五声电钢氛围' },
+        { id: 'brand_meizu_bamboo', category: 'brands', name: '清竹晨露 · 魅族风', desc: '致敬 Flyme · 竹韵木音清幽唤醒' },
+        // 自然禅意系列（6 首）
+        { id: 'chime', category: 'nature', name: '晨露风铃', desc: '五声音阶清澈泛音' },
+        { id: 'bird', category: 'nature', name: '林间鸟鸣', desc: '柔和微风与晨鸟清啼' },
+        { id: 'bowl', category: 'nature', name: '颂钵冥想', desc: '温厚共鸣谐波渐起' },
+        { id: 'piano', category: 'nature', name: '暖阳钢琴', desc: '温柔毡槌分解和弦' },
+        { id: 'brass', category: 'nature', name: '经典机械铃', desc: '博朗风双铃清脆律动' },
+        { id: 'brook', category: 'nature', name: '溪流清音', desc: '山涧流水与水滴泛音' }
+      ];
+
+      const CHALLENGES = [
+        { id: 'slide', name: '温柔滑醒', desc: '轻滑日出轨迹迎接清晨' },
+        { id: 'math', name: '算术清醒', desc: '完成 2 道心算激活大脑' },
+        { id: 'breath', name: '节律呼吸', desc: '跟随光环完成 2 轮深呼吸' },
+        { id: 'memory', name: '记忆星阵', desc: '复现 4 颗点亮的星辰顺序' }
+      ];
+
+      const SOUND_TRACKS = [
+        { id: 'rain', name: '细雨敲窗', desc: '粉噪绵雨与偶发雨滴', defaultVol: 0 },
+        { id: 'fire', name: '壁炉微火', desc: '低频暖意与轻微噼啪', defaultVol: 0 },
+        { id: 'wind', name: '林海微风', desc: '松林间缓缓呼吸的气流', defaultVol: 0 },
+        { id: 'bowl', name: '远山颂钵', desc: '深沉稳固的泛音共鸣', defaultVol: 0 },
+        { id: 'cricket', name: '夏夜虫鸣', desc: '远处节奏柔和的晚虫', defaultVol: 0 }
+      ];
+
+      const SOUND_PRESETS = {
+        rainyStudy: { rain: 68, fire: 42, wind: 20, bowl: 0, cricket: 0 },
+        forestCamp: { rain: 0, fire: 55, wind: 58, bowl: 0, cricket: 36 },
+        zenTemple: { rain: 22, fire: 0, wind: 30, bowl: 64, cricket: 0 },
+        silent: { rain: 0, fire: 0, wind: 0, bowl: 0, cricket: 0 }
+      };
+
+      const POETIC_QUOTES = [
+        { range: [0, 5], text: '深夜万物安静，把思绪交给枕头，明天自然会来。' },
+        { range: [5, 8], text: '晨光不催促赶路的人，只轻声唤醒准备出发的心。' },
+        { range: [8, 12], text: '清风掠过窗沿，今日第一杯温水与好心情同时抵达。' },
+        { range: [12, 17], text: '日影缓慢斜移，允许自己停下二十分钟听风休息。' },
+        { range: [17, 20], text: '暮色把天际染成暖橙，收好白日的忙乱与喧哗。' },
+        { range: [20, 24], text: '灯火渐暗，早睡是对明天最温柔的提前馈赠。' }
+      ];
+
+      const DEFAULT_ALARMS = [
+        {
+          id: 'alm_morning',
+          hour: 7,
+          minute: 0,
+          label: '晨间手冲与拉伸',
+          days: [1, 2, 3, 4, 5],
+          enabled: true,
+          ringtone: 'ios_marimba',
+          sunrise: 15,
+          challenge: 'breath',
+          snooze: true
+        },
+        {
+          id: 'alm_weekend',
+          hour: 8,
+          minute: 30,
+          label: '周末自然醒',
+          days: [0, 6],
+          enabled: true,
+          ringtone: 'bird',
+          sunrise: 30,
+          challenge: 'slide',
+          snooze: true
+        },
+        {
+          id: 'alm_focus',
+          hour: 22,
+          minute: 45,
+          label: '睡前阅读 · 调暗灯光',
+          days: [0, 1, 2, 3, 4, 5, 6],
+          enabled: false,
+          ringtone: 'bowl',
+          sunrise: 5,
+          challenge: 'memory',
+          snooze: false
+        }
+      ];
+
+      /* ============================================================
+         STATE & PERSISTENCE
+      ============================================================ */
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.alarms)) return null;
+          return parsed;
+        } catch {
+          return null;
+        }
+      }
+
+      const saved = loadState();
+      const state = {
+        activeTab: 'dial',
+        dialMode: 'alarm', // 'alarm' | 'live'
+        dialMinutes: saved?.dialMinutes ?? (7 * 60),
+        tickSound: saved?.tickSound ?? true,
+        alarms: saved?.alarms ?? structuredClone(DEFAULT_ALARMS),
+        standbyFace: saved?.standbyFace ?? 'flip',
+        standbyBrightness: saved?.standbyBrightness ?? 100,
+        mixerMasterVol: saved?.mixerMasterVol ?? 70,
+        trackVols: saved?.trackVols ?? { rain: 55, fire: 35, wind: 20, bowl: 0, cricket: 0 },
+        customTracks: saved?.customTracks ?? [], // [{id, name, size}]
+        musicCat: 'ios',
+        editorRtCat: 'ios',
+        lastTriggeredKey: ''
+      };
+
+      const getAllRingtones = () => [
+        ...RINGTONES,
+        ...state.customTracks.map((t) => ({ id: t.id, category: 'custom', name: t.name, desc: `本地导入 · ${t.sizeLabel || '音频'}` }))
+      ];
+      const getRingtoneName = (id) => getAllRingtones().find((r) => r.id === id)?.name || '果韵马林巴';
+
+      // Safe native Android bridge (active inside APK WebView)
+      const nativeBridge = {
+        get api() { return (window.AndroidAlarm && typeof window.AndroidAlarm === 'object') ? window.AndroidAlarm : null; },
+        syncAlarms() {
+          const api = this.api;
+          if (!api) return;
+          try {
+            const now = new Date();
+            state.alarms.forEach((alm) => {
+              const dt = getNextOccurrence(alm, now);
+              if (alm.enabled && dt) {
+                api.scheduleAlarm(alm.id, dt.getTime(), alm.label || '晨曦唤醒', alm.ringtone || 'ios_marimba');
+              } else {
+                api.cancelAlarm(alm.id);
+              }
+            });
+          } catch {}
+        },
+        keepScreenOn(on) { try { this.api?.setKeepScreenOn(!!on); } catch {} },
+        vibrate(ms = 14) { try { this.api?.vibrate(ms); } catch {} },
+        setThemeLight(isLight) { try { this.api?.setThemeLight(!!isLight); } catch {} }
+      };
+
+      // IndexedDB storage for custom user audio files (offline persistence)
+      const customAudioDB = {
+        dbPromise: null,
+        open() {
+          if (this.dbPromise) return this.dbPromise;
+          this.dbPromise = new Promise((resolve, reject) => {
+            try {
+              const req = indexedDB.open('chenxi_custom_audio_db', 1);
+              req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains('tracks')) db.createObjectStore('tracks');
+              };
+              req.onsuccess = () => resolve(req.result);
+              req.onerror = () => reject(req.error);
+            } catch (e) { reject(e); }
+          });
+          return this.dbPromise;
+        },
+        async put(id, blob) {
+          const db = await this.open();
+          return new Promise((res, rej) => {
+            const tx = db.transaction('tracks', 'readwrite');
+            tx.objectStore('tracks').put(blob, id);
+            tx.oncomplete = () => res(true);
+            tx.onerror = () => rej(tx.error);
+          });
+        },
+        async get(id) {
+          const db = await this.open();
+          return new Promise((res, rej) => {
+            const tx = db.transaction('tracks', 'readonly');
+            const r = tx.objectStore('tracks').get(id);
+            r.onsuccess = () => res(r.result || null);
+            r.onerror = () => rej(r.error);
+          });
+        },
+        async del(id) {
+          const db = await this.open();
+          return new Promise((res, rej) => {
+            const tx = db.transaction('tracks', 'readwrite');
+            tx.objectStore('tracks').delete(id);
+            tx.oncomplete = () => res(true);
+            tx.onerror = () => rej(tx.error);
+          });
+        }
+      };
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            dialMinutes: state.dialMinutes,
+            tickSound: state.tickSound,
+            alarms: state.alarms,
+            standbyFace: state.standbyFace,
+            standbyBrightness: state.standbyBrightness,
+            mixerMasterVol: state.mixerMasterVol,
+            trackVols: state.trackVols,
+            customTracks: state.customTracks
+          }));
+        } catch {}
+        nativeBridge.syncAlarms();
+      }
+
+      /* ============================================================
+         HELPERS
+      ============================================================ */
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+      const pad = (n) => String(Math.floor(n)).padStart(2, '0');
+      const isLightTheme = () => document.documentElement.classList.contains('light');
+
+      function formatHM(totalMin) {
+        const m = ((Math.round(totalMin) % 1440) + 1440) % 1440;
+        return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+      }
+
+      function dayLabel(days) {
+        if (!days || days.length === 0) return '仅响一次';
+        if (days.length === 7) return '每天';
+        const sorted = [...days].sort((a, b) => a - b).join(',');
+        if (sorted === '1,2,3,4,5') return '工作日';
+        if (sorted === '0,6') return '周末';
+        return '周' + days.map((d) => WEEKDAYS[d]).join(' ');
+      }
+
+      function phaseInfo(minutes) {
+        const h = (((minutes % 1440) + 1440) % 1440) / 60;
+        if (h >= 22 || h < 4.5) return { label: '深宵静谧', quote: '夜色澄澈，宜静心安眠' };
+        if (h >= 4.5 && h < 6) return { label: '破晓前夕', quote: '天边将明未明，最温柔的过渡' };
+        if (h >= 6 && h < 8.5) return { label: '晨曦初照', quote: '金橘色阳光缓缓越过地平线' };
+        if (h >= 8.5 && h < 11.5) return { label: '澄澈上午', quote: '精力最清朗的黄金时光' };
+        if (h >= 11.5 && h < 14) return { label: '正午高阳', quote: '阳光饱满，记得适时补水' };
+        if (h >= 14 && h < 17) return { label: '午后暖光', quote: '微风渐起，适合短暂呼吸小憩' };
+        if (h >= 17 && h < 19.5) return { label: '日暮赤陶', quote: '霞光柔暖，放慢白日的节奏' };
+        return { label: '初夜微凉', quote: '灯光渐柔，为睡眠做好准备' };
+      }
+
+      function getNextOccurrence(alarm, fromDate = new Date()) {
+        if (!alarm.enabled) return null;
+        for (let offset = 0; offset <= 7; offset++) {
+          const cand = new Date(fromDate);
+          cand.setDate(fromDate.getDate() + offset);
+          cand.setHours(alarm.hour, alarm.minute, 0, 0);
+          if (cand.getTime() <= fromDate.getTime()) continue;
+          if (!alarm.days || alarm.days.length === 0 || alarm.days.includes(cand.getDay())) {
+            return cand;
+          }
+        }
+        return null;
+      }
+
+      function getSoonestAlarm(fromDate = new Date()) {
+        let best = null;
+        let bestDate = null;
+        for (const alm of state.alarms) {
+          const dt = getNextOccurrence(alm, fromDate);
+          if (dt && (!bestDate || dt < bestDate)) {
+            bestDate = dt;
+            best = alm;
+          }
+        }
+        return best ? { alarm: best, date: bestDate } : null;
+      }
+
+      function formatDuration(ms) {
+        if (ms < 0) ms = 0;
+        const totalSec = Math.floor(ms / 1000);
+        const d = Math.floor(totalSec / 86400);
+        const h = Math.floor((totalSec % 86400) / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        if (d > 0) return `${d}天 ${h}时 ${pad(m)}分`;
+        return `${pad(h)}:${pad(m)}:${pad(s)}`;
+      }
+
+      function formatDurationCN(ms) {
+        const totalMin = Math.max(1, Math.round(ms / 60000));
+        const d = Math.floor(totalMin / 1440);
+        const h = Math.floor((totalMin % 1440) / 60);
+        const m = totalMin % 60;
+        const parts = [];
+        if (d) parts.push(`${d} 天`);
+        if (h) parts.push(`${h} 小时`);
+        if (m || parts.length === 0) parts.push(`${m} 分`);
+        return parts.join(' ');
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = $('#toast');
+        $('#toast-inner').textContent = msg;
+        el.classList.remove('opacity-0', 'translate-y-2');
+        el.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          el.classList.remove('opacity-100', 'translate-y-0');
+        }, 2400);
+      }
+
+      /* ============================================================
+         PROCEDURAL WEB AUDIO SYNTHESIS ENGINE
+         (Zero external audio dependencies)
+      ============================================================ */
+      const audioEngine = {
+        ctx: null,
+        ringTimer: null,
+        ringMaster: null,
+        ringType: null,
+        previewTimer: null,
+        previewType: null,
+        mixerRunning: false,
+        mixerMaster: null,
+        mixerNodes: {},
+        noiseBuffer: null,
+        brownBuffer: null,
+
+        ensureCtx() {
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              this.ctx = new AudioCtx();
+            }
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+            return this.ctx;
+          } catch {
+            return null;
+          }
+        },
+
+        getNoiseBuffer(type = 'pink') {
+          const ctx = this.ensureCtx();
+          if (!ctx) return null;
+          if (type === 'pink' && this.noiseBuffer) return this.noiseBuffer;
+          if (type === 'brown' && this.brownBuffer) return this.brownBuffer;
+          const length = ctx.sampleRate * 3;
+          const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          if (type === 'pink') {
+            let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+            for (let i = 0; i < length; i++) {
+              const white = Math.random() * 2 - 1;
+              b0 = 0.99886 * b0 + white * 0.0555179;
+              b1 = 0.99332 * b1 + white * 0.0750759;
+              b2 = 0.96900 * b2 + white * 0.1538520;
+              b3 = 0.86650 * b3 + white * 0.3104856;
+              b4 = 0.55000 * b4 + white * 0.5329522;
+              b5 = -0.7616 * b5 - white * 0.0168980;
+              data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.055;
+              b6 = white * 0.115926;
+            }
+            this.noiseBuffer = buffer;
+          } else {
+            let lastOut = 0;
+            for (let i = 0; i < length; i++) {
+              const white = Math.random() * 2 - 1;
+              data[i] = (lastOut + 0.02 * white) / 1.02;
+              lastOut = data[i];
+              data[i] *= 2.4;
+            }
+            this.brownBuffer = buffer;
+          }
+          return buffer;
+        },
+
+        playTick() {
+          nativeBridge.vibrate(8);
+          if (!state.tickSound) return;
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1650, now);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.016);
+          gain.gain.setValueAtTime(0.035, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.022);
+        },
+
+        playTone(freq, target, opts = {}) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const {
+            type = 'sine', vol = 0.16, attack = 0.012, dur = 0.65,
+            overtone = 0, overtoneVol = 0.25, filterFreq = 0, detune = 0
+          } = opts;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (detune) osc.detune.setValueAtTime(detune, now);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(vol, now + attack);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+          let out = osc;
+          if (filterFreq > 0) {
+            const filt = ctx.createBiquadFilter();
+            filt.type = 'lowpass';
+            filt.frequency.setValueAtTime(filterFreq, now);
+            osc.connect(filt);
+            out = filt;
+          }
+          out.connect(g);
+          if (overtone > 0) {
+            const o2 = ctx.createOscillator();
+            const g2 = ctx.createGain();
+            o2.type = 'sine';
+            o2.frequency.setValueAtTime(freq * overtone, now);
+            g2.gain.value = overtoneVol;
+            o2.connect(g2);
+            g2.connect(g);
+            o2.start(now);
+            o2.stop(now + dur + 0.05);
+          }
+          g.connect(target);
+          osc.start(now);
+          osc.stop(now + dur + 0.06);
+        },
+
+        playChimeNote(freq, target, vol = 0.18, dur = 1.9) {
+          this.playTone(freq, target, { vol, attack: 0.018, dur, overtone: 2.002, overtoneVol: 0.25 });
+        },
+
+        triggerRingPhrase(type, target) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const active = () => (this.ringMaster === target || this.previewType === type);
+
+          // ===== iOS 经典韵律系列 =====
+          if (type === 'ios_marimba') {
+            // Upbeat woody marimba syncopation
+            const seq = [
+              { t: 0, f: 523.25 }, { t: 165, f: 659.25 }, { t: 330, f: 783.99 },
+              { t: 540, f: 1046.5 }, { t: 740, f: 783.99 }, { t: 910, f: 659.25 },
+              { t: 1120, f: 587.33 }, { t: 1285, f: 783.99 }, { t: 1450, f: 880.0 },
+              { t: 1670, f: 1046.5 }, { t: 1920, f: 783.99 }
+            ];
+            seq.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'triangle', vol: 0.24, attack: 0.004, dur: 0.24, overtone: 4, overtoneVol: 0.12, filterFreq: 2600 });
+            }, n.t));
+          } else if (type === 'ios_radar') {
+            // Crisp ascending harmonic pulse triad motif
+            const hits = [0, 180, 360, 880, 1060, 1240, 1760, 1940, 2120];
+            const pitches = [1046.5, 1318.5, 1567.98];
+            hits.forEach((t, i) => setTimeout(() => {
+              if (!active()) return;
+              const f = pitches[i % 3];
+              this.playTone(f, target, { type: 'square', vol: 0.11, attack: 0.008, dur: 0.14, filterFreq: 2100 });
+              this.playTone(f / 2, target, { type: 'triangle', vol: 0.09, attack: 0.008, dur: 0.15 });
+            }, t));
+          } else if (type === 'ios_reflection') {
+            // Sparkling modern glass-bell pluck cadence
+            const seq = [
+              { t: 0, f: 783.99 }, { t: 185, f: 1174.66 }, { t: 370, f: 987.77 },
+              { t: 620, f: 659.25 }, { t: 810, f: 1046.5 }, { t: 1180, f: 783.99 },
+              { t: 1365, f: 1318.51 }, { t: 1550, f: 1174.66 }, { t: 1840, f: 987.77 }
+            ];
+            seq.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'sine', vol: 0.17, attack: 0.008, dur: 0.95, overtone: 2.0, overtoneVol: 0.3 });
+            }, n.t));
+          } else if (type === 'ios_harp') {
+            // Classical shimmering ascending harp arpeggio
+            const notes = [261.63, 329.63, 392.0, 493.88, 587.33, 659.25, 783.99, 987.77, 1046.5];
+            notes.forEach((f, i) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(f, target, { type: 'triangle', vol: 0.15, attack: 0.014, dur: 1.75, overtone: 2, overtoneVol: 0.18, filterFreq: 2800 });
+            }, i * 160));
+          } else if (type === 'ios_constellation') {
+            // Ethereal celestial bell intervals
+            const seq = [
+              { t: 0, f: 880.0 }, { t: 220, f: 1318.51 }, { t: 520, f: 1046.5 },
+              { t: 820, f: 1567.98 }, { t: 1200, f: 1174.66 }, { t: 1520, f: 1760.0 },
+              { t: 1920, f: 1318.51 }
+            ];
+            seq.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'sine', vol: 0.12, attack: 0.012, dur: 1.5, overtone: 3.01, overtoneVol: 0.15 });
+            }, n.t));
+          } else if (type === 'ios_silk') {
+            // Silky warm electric piano chord swells
+            const chords = [
+              { t: 0, fs: [261.63, 329.63, 392.0, 493.88] },
+              { t: 1250, fs: [349.23, 440.0, 523.25, 659.25] }
+            ];
+            chords.forEach((c) => setTimeout(() => {
+              if (!active()) return;
+              c.fs.forEach((f, idx) => {
+                setTimeout(() => {
+                  if (!active()) return;
+                  this.playTone(f, target, { type: 'sine', vol: 0.11, attack: 0.16, dur: 1.55, overtone: 2, overtoneVol: 0.08 });
+                }, idx * 45);
+              });
+            }, c.t));
+          } else if (type === 'ios_aurora') {
+            // Broad shimmering ambient swell chord
+            const padNotes = [293.66, 440.0, 554.37, 659.25, 880.0];
+            padNotes.forEach((f, idx) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(f, target, { type: 'triangle', vol: 0.08, attack: 0.55, dur: 2.6, filterFreq: 1450, detune: idx % 2 === 0 ? -4 : 4 });
+            }, idx * 140));
+          } else if (type === 'ios_musicbox') {
+            // Delicate twinkling celesta waltz
+            const waltz = [
+              { t: 0, f: 1046.5 }, { t: 240, f: 1318.51 }, { t: 480, f: 1567.98 },
+              { t: 760, f: 1396.91 }, { t: 1000, f: 1318.51 }, { t: 1240, f: 1174.66 },
+              { t: 1520, f: 1046.5 }, { t: 1800, f: 1174.66 }, { t: 2040, f: 1318.51 }
+            ];
+            waltz.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'sine', vol: 0.14, attack: 0.004, dur: 1.15, overtone: 4.0, overtoneVol: 0.12 });
+            }, n.t));
+          } else if (type === 'ios_opening') {
+            // Cheerful plucked bell-guitar opening cadence
+            const seq = [
+              { t: 0, f: 392.0 }, { t: 140, f: 493.88 }, { t: 280, f: 587.33 }, { t: 420, f: 783.99 },
+              { t: 620, f: 987.77 }, { t: 840, f: 783.99 }, { t: 1060, f: 659.25 },
+              { t: 1320, f: 523.25 }, { t: 1480, f: 659.25 }, { t: 1640, f: 783.99 }, { t: 1860, f: 1046.5 }
+            ];
+            seq.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'triangle', vol: 0.19, attack: 0.006, dur: 0.55, overtone: 2.0, overtoneVol: 0.22, filterFreq: 3100 });
+            }, n.t));
+          } else if (type === 'ios_earlyriser') {
+            // Crisp ascending bedtime xylophone awakening
+            const seq = [
+              { t: 0, f: 523.25 }, { t: 180, f: 659.25 }, { t: 360, f: 783.99 }, { t: 540, f: 659.25 },
+              { t: 820, f: 587.33 }, { t: 1000, f: 739.99 }, { t: 1180, f: 880.0 }, { t: 1360, f: 739.99 },
+              { t: 1640, f: 783.99 }, { t: 1820, f: 987.77 }, { t: 2000, f: 1174.66 }
+            ];
+            seq.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'sine', vol: 0.18, attack: 0.005, dur: 0.36, overtone: 3.0, overtoneVol: 0.18 });
+            }, n.t));
+          // ===== 各大厂商经典系列 =====
+          } else if (type === 'brand_samsung_morning') {
+            // Warm lyrical F-major morning flower string/bell phrase
+            const melody = [
+              { t: 0, f: 349.23, d: 0.55 }, { t: 260, f: 440.0, d: 0.55 }, { t: 520, f: 523.25, d: 0.8 },
+              { t: 920, f: 698.46, d: 0.9 }, { t: 1320, f: 659.25, d: 0.7 }, { t: 1660, f: 587.33, d: 0.8 },
+              { t: 2060, f: 523.25, d: 1.15 }
+            ];
+            // Soft pad harmony bed
+            [174.61, 261.63, 349.23].forEach((pf) => this.playTone(pf, target, { type: 'sine', vol: 0.07, attack: 0.45, dur: 3.2 }));
+            melody.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'triangle', vol: 0.15, attack: 0.06, dur: n.d, overtone: 2, overtoneVol: 0.14, filterFreq: 1900 });
+            }, n.t));
+          } else if (type === 'brand_xiaomi_firefly') {
+            // Airy bright kalimba/marimba firefly cadence
+            const notes = [
+              { t: 0, f: 783.99 }, { t: 150, f: 880.0 }, { t: 300, f: 1174.66 }, { t: 520, f: 1046.5 },
+              { t: 740, f: 783.99 }, { t: 960, f: 659.25 }, { t: 1220, f: 783.99 }, { t: 1380, f: 1046.5 },
+              { t: 1540, f: 1318.51 }, { t: 1840, f: 1174.66 }, { t: 2100, f: 1046.5 }
+            ];
+            notes.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'sine', vol: 0.17, attack: 0.005, dur: 0.55, overtone: 2.98, overtoneVol: 0.22 });
+            }, n.t));
+          } else if (type === 'brand_huawei_dream') {
+            // Uplifting grand piano + soaring bell motif
+            const bass = [220.0, 261.63, 329.63];
+            bass.forEach((bf, i) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(bf, target, { type: 'triangle', vol: 0.1, attack: 0.05, dur: 1.8, filterFreq: 900 });
+            }, i * 100));
+            const lead = [
+              { t: 0, f: 440.0, d: 0.8 }, { t: 380, f: 523.25, d: 0.8 }, { t: 760, f: 659.25, d: 1.0 },
+              { t: 1180, f: 783.99, d: 1.2 }, { t: 1620, f: 659.25, d: 0.9 }, { t: 2040, f: 523.25, d: 1.1 }
+            ];
+            lead.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'triangle', vol: 0.17, attack: 0.025, dur: n.d, overtone: 2, overtoneVol: 0.2, filterFreq: 2100 });
+            }, n.t));
+          } else if (type === 'brand_nokia_classic') {
+            // Joyful retro waltz-style crisp bell/piano riff (original homage)
+            const seq = [
+              { t: 0, f: 1318.51 }, { t: 150, f: 1174.66 }, { t: 300, f: 739.99 }, { t: 540, f: 830.61 },
+              { t: 820, f: 1108.73 }, { t: 970, f: 987.77 }, { t: 1120, f: 587.33 }, { t: 1360, f: 659.25 },
+              { t: 1640, f: 987.77 }, { t: 1790, f: 880.0 }, { t: 1940, f: 554.37 }, { t: 2180, f: 659.25 },
+              { t: 2440, f: 880.0 }
+            ];
+            seq.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'triangle', vol: 0.2, attack: 0.005, dur: 0.28, overtone: 2.0, overtoneVol: 0.24, filterFreq: 3200 });
+            }, n.t));
+          } else if (type === 'brand_pixel_dawn') {
+            // Clean playful minimalist geometric pluck
+            const seq = [
+              { t: 0, f: 587.33 }, { t: 170, f: 880.0 }, { t: 420, f: 739.99 }, { t: 620, f: 1174.66 },
+              { t: 960, f: 659.25 }, { t: 1140, f: 987.77 }, { t: 1420, f: 880.0 }, { t: 1760, f: 1174.66 }
+            ];
+            seq.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'sine', vol: 0.16, attack: 0.008, dur: 0.42, overtone: 2.0, overtoneVol: 0.12 });
+            }, n.t));
+          } else if (type === 'brand_oppo_breeze') {
+            // Breezy light harp + soft flute melody
+            const arp = [392.0, 493.88, 587.33, 783.99, 987.77];
+            arp.forEach((f, i) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(f, target, { type: 'sine', vol: 0.12, attack: 0.015, dur: 1.4, overtone: 2, overtoneVol: 0.1 });
+            }, i * 130));
+            const flute = [{ t: 700, f: 1174.66 }, { t: 1150, f: 1046.5 }, { t: 1620, f: 987.77 }, { t: 2050, f: 783.99 }];
+            flute.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'sine', vol: 0.11, attack: 0.12, dur: 0.72 });
+            }, n.t));
+          } else if (type === 'brand_vivo_starlight') {
+            // Crystalline OriginOS glass chimes over airy chord
+            [293.66, 440.0, 587.33].forEach((pf) => this.playTone(pf, target, { type: 'sine', vol: 0.06, attack: 0.35, dur: 2.7 }));
+            const chimes = [
+              { t: 100, f: 1174.66 }, { t: 360, f: 1479.98 }, { t: 680, f: 1760.0 },
+              { t: 1080, f: 1318.51 }, { t: 1480, f: 1479.98 }, { t: 1880, f: 1975.53 }
+            ];
+            chimes.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'sine', vol: 0.14, attack: 0.006, dur: 1.35, overtone: 2.5, overtoneVol: 0.16 });
+            }, n.t));
+          } else if (type === 'brand_oneplus_pulse') {
+            // Modern crisp minimalist bell pulse
+            const pulses = [
+              { t: 0, f: 659.25 }, { t: 220, f: 659.25 }, { t: 540, f: 987.77 },
+              { t: 980, f: 783.99 }, { t: 1200, f: 783.99 }, { t: 1520, f: 1174.66 },
+              { t: 1960, f: 987.77 }
+            ];
+            pulses.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'triangle', vol: 0.17, attack: 0.005, dur: 0.3, overtone: 2, overtoneVol: 0.25, filterFreq: 2500 });
+            }, n.t));
+          } else if (type === 'brand_sony_xperia') {
+            // Atmospheric Japanese pentatonic electric piano
+            const jp = [
+              { t: 0, f: 440.0 }, { t: 320, f: 493.88 }, { t: 640, f: 659.25 },
+              { t: 1060, f: 783.99 }, { t: 1480, f: 659.25 }, { t: 1880, f: 587.33 }, { t: 2280, f: 440.0 }
+            ];
+            jp.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'triangle', vol: 0.14, attack: 0.05, dur: 1.45, filterFreq: 1350, detune: -3 });
+            }, n.t));
+          } else if (type === 'brand_meizu_bamboo') {
+            // Clean organic bamboo pentatonic morning riff
+            const seq = [
+              { t: 0, f: 587.33 }, { t: 190, f: 659.25 }, { t: 380, f: 880.0 }, { t: 660, f: 783.99 },
+              { t: 940, f: 659.25 }, { t: 1220, f: 587.33 }, { t: 1500, f: 440.0 }, { t: 1780, f: 587.33 },
+              { t: 2040, f: 880.0 }
+            ];
+            seq.forEach((n) => setTimeout(() => {
+              if (!active()) return;
+              this.playTone(n.f, target, { type: 'triangle', vol: 0.2, attack: 0.008, dur: 0.32, overtone: 3.1, overtoneVol: 0.15, filterFreq: 2000 });
+            }, n.t));
+          // ===== 自然禅意系列 =====
+          } else if (type === 'chime') {
+            const notes = [523.25, 659.25, 783.99, 1046.5, 880, 659.25];
+            notes.forEach((f, i) => {
+              setTimeout(() => {
+                if (active()) this.playChimeNote(f, target, 0.15, 1.8);
+              }, i * 380);
+            });
+          } else if (type === 'bird') {
+            const chirps = [
+              { t: 0, f1: 2150, f2: 2920 },
+              { t: 180, f1: 2400, f2: 3320 },
+              { t: 880, f1: 1980, f2: 2740 },
+              { t: 1090, f1: 2620, f2: 2210 },
+              { t: 1920, f1: 2200, f2: 3150 }
+            ];
+            chirps.forEach((c) => {
+              setTimeout(() => {
+                if (!active()) return;
+                const t0 = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(c.f1, t0);
+                osc.frequency.exponentialRampToValueAtTime(c.f2, t0 + 0.09);
+                osc.frequency.exponentialRampToValueAtTime(c.f1 * 0.96, t0 + 0.15);
+                g.gain.setValueAtTime(0.0001, t0);
+                g.gain.linearRampToValueAtTime(0.11, t0 + 0.025);
+                g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.17);
+                osc.connect(g);
+                g.connect(target);
+                osc.start(t0);
+                osc.stop(t0 + 0.19);
+              }, c.t);
+            });
+          } else if (type === 'bowl') {
+            const partials = [
+              { f: 216, g: 0.22 },
+              { f: 218.2, g: 0.14 },
+              { f: 594, g: 0.08 },
+              { f: 1026, g: 0.03 }
+            ];
+            partials.forEach((p) => {
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(p.f, now);
+              g.gain.setValueAtTime(0.0001, now);
+              g.gain.linearRampToValueAtTime(p.g, now + 0.35);
+              g.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
+              osc.connect(g);
+              g.connect(target);
+              osc.start(now);
+              osc.stop(now + 3.7);
+            });
+          } else if (type === 'piano') {
+            const chord = [261.63, 329.63, 392.0, 493.88, 587.33];
+            chord.forEach((f, idx) => {
+              setTimeout(() => {
+                if (!active()) return;
+                this.playTone(f, target, { type: 'triangle', vol: 0.14, attack: 0.04, dur: 2.2, filterFreq: 1100 });
+              }, idx * 240);
+            });
+          } else if (type === 'brass') {
+            for (let b = 0; b < 4; b++) {
+              setTimeout(() => {
+                if (!active()) return;
+                const t0 = ctx.currentTime;
+                [1120, 1685].forEach((f) => {
+                  const osc = ctx.createOscillator();
+                  const g = ctx.createGain();
+                  osc.type = 'sine';
+                  osc.frequency.setValueAtTime(f, t0);
+                  g.gain.setValueAtTime(0.0001, t0);
+                  g.gain.linearRampToValueAtTime(0.09, t0 + 0.015);
+                  g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+                  osc.connect(g);
+                  g.connect(target);
+                  osc.start(t0);
+                  osc.stop(t0 + 0.14);
+                });
+              }, b * 220);
+            }
+          } else if (type === 'brook') {
+            const buf = this.getNoiseBuffer('pink');
+            if (buf) {
+              const src = ctx.createBufferSource();
+              src.buffer = buf;
+              const filter = ctx.createBiquadFilter();
+              filter.type = 'bandpass';
+              filter.frequency.setValueAtTime(680, now);
+              filter.frequency.linearRampToValueAtTime(1180, now + 1.2);
+              filter.frequency.linearRampToValueAtTime(620, now + 2.5);
+              filter.Q.value = 1.6;
+              const g = ctx.createGain();
+              g.gain.setValueAtTime(0.0001, now);
+              g.gain.linearRampToValueAtTime(0.4, now + 0.35);
+              g.gain.exponentialRampToValueAtTime(0.0001, now + 2.7);
+              src.connect(filter);
+              filter.connect(g);
+              g.connect(target);
+              src.start(now);
+              src.stop(now + 2.8);
+            }
+            this.playChimeNote(587.33, target, 0.09, 1.2);
+          }
+        },
+
+        customAudioEl: null,
+        customAudioUrl: null,
+        customFadeTimer: null,
+
+        async playCustomAudio(id, loop = true, fadeInSec = 0) {
+          this.stopCustomAudio();
+          try {
+            const blob = await customAudioDB.get(id);
+            if (!blob) return false;
+            const url = URL.createObjectURL(blob);
+            const el = new Audio(url);
+            el.loop = loop;
+            el.volume = fadeInSec > 0 ? 0.05 : 0.85;
+            this.customAudioEl = el;
+            this.customAudioUrl = url;
+            await el.play();
+            if (fadeInSec > 0) {
+              const stepMs = 150;
+              const steps = Math.max(1, (fadeInSec * 1000) / stepMs);
+              let cur = 0;
+              this.customFadeTimer = setInterval(() => {
+                cur++;
+                if (!this.customAudioEl) { clearInterval(this.customFadeTimer); return; }
+                this.customAudioEl.volume = Math.min(0.9, 0.05 + (cur / steps) * 0.85);
+                if (cur >= steps) clearInterval(this.customFadeTimer);
+              }, stepMs);
+            }
+            return true;
+          } catch {
+            return false;
+          }
+        },
+
+        stopCustomAudio() {
+          if (this.customFadeTimer) { clearInterval(this.customFadeTimer); this.customFadeTimer = null; }
+          if (this.customAudioEl) {
+            try { this.customAudioEl.pause(); this.customAudioEl.src = ''; } catch {}
+            this.customAudioEl = null;
+          }
+          if (this.customAudioUrl) {
+            try { URL.revokeObjectURL(this.customAudioUrl); } catch {}
+            this.customAudioUrl = null;
+          }
+        },
+
+        startRing(type, fadeInSec = 6) {
+          this.stopPreview();
+          this.stopRing();
+          this.ringType = type;
+          if (String(type).startsWith('custom_')) {
+            this.playCustomAudio(type, true, fadeInSec).then((ok) => {
+              if (!ok && this.ringType === type) this.startRing('ios_marimba', fadeInSec);
+            });
+            return;
+          }
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const master = ctx.createGain();
+          master.gain.setValueAtTime(0.08, ctx.currentTime);
+          master.gain.linearRampToValueAtTime(0.9, ctx.currentTime + fadeInSec);
+          master.connect(ctx.destination);
+          this.ringMaster = master;
+
+          const intervalMap = {
+            bowl: 3800, brass: 1900,
+            ios_marimba: 2450, ios_radar: 2700, ios_opening: 2500, ios_earlyriser: 2600,
+            ios_harp: 2800, ios_silk: 3200, ios_aurora: 3500, ios_musicbox: 2600,
+            brand_samsung_morning: 3300, brand_xiaomi_firefly: 2700, brand_huawei_dream: 3200,
+            brand_nokia_classic: 3100, brand_pixel_dawn: 2400, brand_oppo_breeze: 2950,
+            brand_vivo_starlight: 3200, brand_oneplus_pulse: 2600, brand_sony_xperia: 3250,
+            brand_meizu_bamboo: 2700
+          };
+          const intervalMs = intervalMap[type] || 2800;
+          this.triggerRingPhrase(type, master);
+          this.ringTimer = setInterval(() => {
+            if (this.ringMaster === master) {
+              this.triggerRingPhrase(type, master);
+            }
+          }, intervalMs);
+        },
+
+        setRingMuted(muted) {
+          if (this.customAudioEl) this.customAudioEl.muted = muted;
+          if (this.ringMaster && this.ctx) {
+            this.ringMaster.gain.cancelScheduledValues(this.ctx.currentTime);
+            this.ringMaster.gain.setTargetAtTime(muted ? 0 : 0.85, this.ctx.currentTime, 0.08);
+          }
+        },
+
+        stopRing() {
+          this.stopCustomAudio();
+          if (this.ringTimer) {
+            clearInterval(this.ringTimer);
+            this.ringTimer = null;
+          }
+          if (this.ringMaster && this.ctx) {
+            try {
+              this.ringMaster.gain.cancelScheduledValues(this.ctx.currentTime);
+              this.ringMaster.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+              const node = this.ringMaster;
+              setTimeout(() => { try { node.disconnect(); } catch {} }, 250);
+            } catch {}
+          }
+          this.ringMaster = null;
+          this.ringType = null;
+        },
+
+        togglePreview(type, onStop) {
+          if (this.previewType === type) {
+            this.stopPreview();
+            return false;
+          }
+          this.stopPreview();
+          this.previewType = type;
+          if (String(type).startsWith('custom_')) {
+            this.playCustomAudio(type, false, 0).then((ok) => {
+              if (!ok) { this.stopPreview(); if (onStop) onStop(); }
+            });
+            this.previewTimer = setTimeout(() => {
+              this.stopPreview();
+              if (onStop) onStop();
+            }, 8000);
+            return true;
+          }
+          const ctx = this.ensureCtx();
+          if (!ctx) return false;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.75, ctx.currentTime);
+          gain.connect(ctx.destination);
+          this.triggerRingPhrase(type, gain);
+          this.previewTimer = setTimeout(() => {
+            this.stopPreview();
+            if (onStop) onStop();
+          }, 3600);
+          return true;
+        },
+
+        stopPreview() {
+          this.stopCustomAudio();
+          if (this.previewTimer) {
+            clearTimeout(this.previewTimer);
+            this.previewTimer = null;
+          }
+          this.previewType = null;
+        },
+
+        /* ----- Ambient Soundscape Mixer ----- */
+        startMixer() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          if (this.mixerRunning) return;
+
+          const master = ctx.createGain();
+          master.gain.setValueAtTime(0.001, ctx.currentTime);
+          master.gain.linearRampToValueAtTime(state.mixerMasterVol / 100, ctx.currentTime + 0.6);
+          master.connect(ctx.destination);
+          this.mixerMaster = master;
+          this.mixerRunning = true;
+
+          // Rain (pink noise bandpass + subtle highs)
+          const rainGain = ctx.createGain();
+          rainGain.gain.value = (state.trackVols.rain || 0) / 100 * 0.7;
+          const rainSrc = ctx.createBufferSource();
+          rainSrc.buffer = this.getNoiseBuffer('pink');
+          rainSrc.loop = true;
+          const rainFilt = ctx.createBiquadFilter();
+          rainFilt.type = 'bandpass';
+          rainFilt.frequency.value = 1400;
+          rainFilt.Q.value = 0.6;
+          rainSrc.connect(rainFilt);
+          rainFilt.connect(rainGain);
+          rainGain.connect(master);
+          rainSrc.start();
+          this.mixerNodes.rain = { gain: rainGain, stop: () => rainSrc.stop() };
+
+          // Hearth / Fire (warm brown noise + crackle timer)
+          const fireGain = ctx.createGain();
+          fireGain.gain.value = (state.trackVols.fire || 0) / 100 * 0.8;
+          const fireSrc = ctx.createBufferSource();
+          fireSrc.buffer = this.getNoiseBuffer('brown');
+          fireSrc.loop = true;
+          const fireFilt = ctx.createBiquadFilter();
+          fireFilt.type = 'lowpass';
+          fireFilt.frequency.value = 280;
+          fireSrc.connect(fireFilt);
+          fireFilt.connect(fireGain);
+          fireGain.connect(master);
+          fireSrc.start();
+          const crackleTimer = setInterval(() => {
+            if (!this.mixerRunning || (state.trackVols.fire || 0) < 5) return;
+            if (Math.random() > 0.55) {
+              const t = ctx.currentTime;
+              const o = ctx.createOscillator();
+              const g = ctx.createGain();
+              o.type = 'square';
+              o.frequency.setValueAtTime(1600 + Math.random() * 1900, t);
+              g.gain.setValueAtTime(0.025 * (state.trackVols.fire / 100), t);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + 0.015);
+              o.connect(g);
+              g.connect(fireGain);
+              o.start(t);
+              o.stop(t + 0.02);
+            }
+          }, 260);
+          this.mixerNodes.fire = {
+            gain: fireGain,
+            stop: () => { clearInterval(crackleTimer); fireSrc.stop(); }
+          };
+
+          // Wind (LFO swept bandpass pink noise)
+          const windGain = ctx.createGain();
+          windGain.gain.value = (state.trackVols.wind || 0) / 100 * 0.75;
+          const windSrc = ctx.createBufferSource();
+          windSrc.buffer = this.getNoiseBuffer('pink');
+          windSrc.loop = true;
+          const windFilt = ctx.createBiquadFilter();
+          windFilt.type = 'bandpass';
+          windFilt.frequency.value = 340;
+          windFilt.Q.value = 2.4;
+          const windLfo = ctx.createOscillator();
+          const windLfoGain = ctx.createGain();
+          windLfo.frequency.value = 0.14;
+          windLfoGain.gain.value = 180;
+          windLfo.connect(windLfoGain);
+          windLfoGain.connect(windFilt.frequency);
+          windSrc.connect(windFilt);
+          windFilt.connect(windGain);
+          windGain.connect(master);
+          windSrc.start();
+          windLfo.start();
+          this.mixerNodes.wind = { gain: windGain, stop: () => { windSrc.stop(); windLfo.stop(); } };
+
+          // Bowl Drone (warm harmonic sine bed)
+          const bowlGain = ctx.createGain();
+          bowlGain.gain.value = (state.trackVols.bowl || 0) / 100 * 0.18;
+          const o1 = ctx.createOscillator();
+          const o2 = ctx.createOscillator();
+          o1.type = 'sine'; o1.frequency.value = 136.1;
+          o2.type = 'sine'; o2.frequency.value = 272.7;
+          o1.connect(bowlGain);
+          o2.connect(bowlGain);
+          bowlGain.connect(master);
+          o1.start(); o2.start();
+          this.mixerNodes.bowl = { gain: bowlGain, stop: () => { o1.stop(); o2.stop(); } };
+
+          // Night Crickets (high gentle AM pulse)
+          const cricGain = ctx.createGain();
+          cricGain.gain.value = (state.trackVols.cricket || 0) / 100 * 0.04;
+          const cOsc = ctx.createOscillator();
+          const cMod = ctx.createOscillator();
+          const cModG = ctx.createGain();
+          const cEnv = ctx.createGain();
+          cOsc.type = 'sine'; cOsc.frequency.value = 4150;
+          cMod.type = 'sine'; cMod.frequency.value = 16;
+          cModG.gain.value = 0.5;
+          cEnv.gain.value = 0.5;
+          cMod.connect(cModG);
+          cModG.connect(cEnv.gain);
+          cOsc.connect(cEnv);
+          cEnv.connect(cricGain);
+          cricGain.connect(master);
+          cOsc.start(); cMod.start();
+          this.mixerNodes.cricket = { gain: cricGain, stop: () => { cOsc.stop(); cMod.stop(); } };
+        },
+
+        updateMixerVolumes() {
+          if (!this.mixerRunning || !this.ctx) return;
+          const t = this.ctx.currentTime;
+          this.mixerMaster.gain.setTargetAtTime(state.mixerMasterVol / 100, t, 0.06);
+          const scale = { rain: 0.7, fire: 0.8, wind: 0.75, bowl: 0.18, cricket: 0.04 };
+          for (const key of Object.keys(this.mixerNodes)) {
+            const v = ((state.trackVols[key] || 0) / 100) * scale[key];
+            this.mixerNodes[key].gain.gain.setTargetAtTime(v, t, 0.08);
+          }
+        },
+
+        stopMixer(fadeSec = 0.45) {
+          if (!this.mixerRunning || !this.ctx) return;
+          this.mixerRunning = false;
+          const master = this.mixerMaster;
+          const nodes = this.mixerNodes;
+          this.mixerMaster = null;
+          this.mixerNodes = {};
+          try {
+            master.gain.cancelScheduledValues(this.ctx.currentTime);
+            master.gain.setTargetAtTime(0.0001, this.ctx.currentTime, fadeSec / 3);
+          } catch {}
+          setTimeout(() => {
+            Object.values(nodes).forEach((n) => { try { n.stop(); } catch {} });
+            try { master.disconnect(); } catch {}
+          }, Math.max(250, fadeSec * 1000));
+        }
+      };
+
+      /* ============================================================
+         24-HOUR CELESTIAL HORIZON DIAL
+      ============================================================ */
+      const DIAL_CX = 210, DIAL_CY = 210, DIAL_R = 176;
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+
+      // 00:00 -> bottom (PI/2), 06:00 -> left (PI), 12:00 -> top (3PI/2), 18:00 -> right (2PI)
+      const minuteToRad = (m) => ((m / 1440) * Math.PI * 2) + Math.PI / 2;
+      const polar = (r, rad) => ({
+        x: DIAL_CX + r * Math.cos(rad),
+        y: DIAL_CY + r * Math.sin(rad)
+      });
+
+      function buildDialTicks() {
+        const g = $('#dial-ticks');
+        g.innerHTML = '';
+        for (let i = 0; i < 96; i++) {
+          const min = i * 15;
+          const rad = minuteToRad(min);
+          const isHour = i % 4 === 0;
+          const isMajor = i % 12 === 0;
+          const p1 = polar(isMajor ? 168 : isHour ? 171 : 173, rad);
+          const p2 = polar(183, rad);
+          const line = document.createElementNS(SVG_NS, 'line');
+          line.setAttribute('x1', p1.x.toFixed(1));
+          line.setAttribute('y1', p1.y.toFixed(1));
+          line.setAttribute('x2', p2.x.toFixed(1));
+          line.setAttribute('y2', p2.y.toFixed(1));
+          line.setAttribute('stroke', isMajor ? 'var(--foreground)' : 'var(--muted-foreground)');
+          line.setAttribute('stroke-width', isMajor ? '2' : isHour ? '1.3' : '0.8');
+          line.setAttribute('opacity', isMajor ? '0.85' : isHour ? '0.5' : '0.28');
+          line.setAttribute('stroke-linecap', 'round');
+          g.appendChild(line);
+
+          if (isMajor) {
+            const labelPos = polar(148, rad);
+            const txt = document.createElementNS(SVG_NS, 'text');
+            txt.setAttribute('x', labelPos.x.toFixed(1));
+            txt.setAttribute('y', (labelPos.y + 4).toFixed(1));
+            txt.setAttribute('text-anchor', 'middle');
+            txt.setAttribute('font-size', '12');
+            txt.setAttribute('font-weight', '600');
+            txt.setAttribute('fill', 'var(--foreground)');
+            txt.setAttribute('opacity', '0.72');
+            txt.setAttribute('class', 'font-num');
+            txt.textContent = pad(min / 60);
+            g.appendChild(txt);
+          }
+        }
+      }
+
+      // Lerp RGB helper for smooth circadian sky transitions
+      function lerpColor(a, b, t) {
+        return [
+          Math.round(a[0] + (b[0] - a[0]) * t),
+          Math.round(a[1] + (b[1] - a[1]) * t),
+          Math.round(a[2] + (b[2] - a[2]) * t)
+        ];
+      }
+      const rgb = (c, a = 1) => a < 1 ? `rgba(${c[0]},${c[1]},${c[2]},${a})` : `rgb(${c[0]},${c[1]},${c[2]})`;
+
+      const SKY_STOPS = [
+        { h: 0,  top: [14, 24, 42],    mid: [22, 37, 58],    bot: [34, 52, 74],    dark: true  },
+        { h: 4.5,top: [22, 34, 58],    mid: [58, 60, 88],    bot: [146, 98, 92],   dark: true  },
+        { h: 6.2,top: [54, 86, 128],   mid: [217, 134, 92],  bot: [251, 207, 145], dark: false },
+        { h: 8.5,top: [72, 134, 186],  mid: [172, 208, 228], bot: [248, 232, 198], dark: false },
+        { h: 12.5,top:[56, 124, 184],  mid: [134, 190, 226], bot: [228, 240, 246], dark: false },
+        { h: 16.5,top:[64, 120, 174],  mid: [188, 194, 204], bot: [248, 212, 168], dark: false },
+        { h: 18.5,top:[48, 68, 108],   mid: [212, 114, 78],  bot: [246, 180, 118], dark: true  },
+        { h: 20.5,top:[18, 28, 52],    mid: [36, 48, 78],    bot: [88, 76, 98],    dark: true  },
+        { h: 24, top: [14, 24, 42],    mid: [22, 37, 58],    bot: [34, 52, 74],    dark: true  }
+      ];
+
+      function sampleSky(hour) {
+        const h = ((hour % 24) + 24) % 24;
+        let s0 = SKY_STOPS[0], s1 = SKY_STOPS[1];
+        for (let i = 0; i < SKY_STOPS.length - 1; i++) {
+          if (h >= SKY_STOPS[i].h && h <= SKY_STOPS[i + 1].h) {
+            s0 = SKY_STOPS[i];
+            s1 = SKY_STOPS[i + 1];
+            break;
+          }
+        }
+        const t = (h - s0.h) / Math.max(0.001, s1.h - s0.h);
+        return {
+          top: lerpColor(s0.top, s1.top, t),
+          mid: lerpColor(s0.mid, s1.mid, t),
+          bot: lerpColor(s0.bot, s1.bot, t),
+          isNight: h < 5.6 || h >= 19.2
+        };
+      }
+
+      const STARS = Array.from({ length: 28 }, (_, i) => ({
+        x: ((i * 73) % 100) / 100,
+        y: ((i * 41) % 68) / 100,
+        r: (i % 3 === 0 ? 1.5 : 1),
+        phase: i * 0.7
+      }));
+
+      function drawSkyCanvas(displayMinutes) {
+        const canvas = $('#sky-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+        const cx = W / 2, cy = H / 2, r = 132;
+        ctx.clearRect(0, 0, W, H);
+
+        const hour = displayMinutes / 60;
+        const sky = sampleSky(hour);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.clip();
+
+        // Sky dome gradient
+        const grad = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
+        grad.addColorStop(0, rgb(sky.top));
+        grad.addColorStop(0.58, rgb(sky.mid));
+        grad.addColorStop(1, rgb(sky.bot));
+        ctx.fillStyle = grad;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+        // Twinkling stars at night / twilight
+        const nightAlpha = sky.isNight
+          ? (hour >= 19.2 && hour < 21 ? (hour - 19.2) / 1.8 : hour >= 4.2 && hour < 5.6 ? (5.6 - hour) / 1.4 : 0.9)
+          : 0;
+        if (nightAlpha > 0.04) {
+          const tick = Date.now() / 1200;
+          STARS.forEach((s) => {
+            const twinkle = 0.45 + 0.55 * Math.sin(tick + s.phase);
+            ctx.fillStyle = `rgba(255, 248, 232, ${(nightAlpha * twinkle * 0.78).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(cx - r + s.x * r * 2, cy - r + s.y * r * 1.4, s.r, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+
+        // Solar / Lunar orb orbiting cleanly inside horizon dome
+        const isDay = hour >= 5.5 && hour < 19.0;
+        if (isDay) {
+          const dayT = (hour - 5.5) / 13.5; // 0 sunrise left -> 0.5 zenith top -> 1 sunset right
+          const orbX = cx - r * 0.74 + dayT * (r * 1.48);
+          const orbY = cy + r * 0.46 - Math.sin(dayT * Math.PI) * (r * 1.08);
+          const sunGlow = ctx.createRadialGradient(orbX, orbY, 2, orbX, orbY, 48);
+          sunGlow.addColorStop(0, 'rgba(255, 247, 214, 0.95)');
+          sunGlow.addColorStop(0.35, 'rgba(251, 191, 96, 0.42)');
+          sunGlow.addColorStop(1, 'rgba(251, 191, 96, 0)');
+          ctx.fillStyle = sunGlow;
+          ctx.beginPath();
+          ctx.arc(orbX, orbY, 48, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff9df';
+          ctx.beginPath();
+          ctx.arc(orbX, orbY, 10, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const moonH = hour >= 19 ? hour - 19 : hour + 5;
+          const mT = moonH / 10.5;
+          const moonX = cx - r * 0.65 + mT * (r * 1.3);
+          const moonY = cy + r * 0.35 - Math.sin(mT * Math.PI) * (r * 0.98);
+          ctx.fillStyle = 'rgba(241, 245, 249, 0.9)';
+          ctx.beginPath();
+          ctx.arc(moonX, moonY, 9.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = rgb(sky.top);
+          ctx.beginPath();
+          ctx.arc(moonX + 4, moonY - 2, 8.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Soft distant horizon hills silhouette for depth
+        ctx.fillStyle = sky.isNight ? 'rgba(10, 16, 28, 0.42)' : 'rgba(120, 74, 48, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(cx - r, cy + r);
+        ctx.quadraticCurveTo(cx - r * 0.4, cy + r * 0.56, cx + r * 0.12, cy + r * 0.72);
+        ctx.quadraticCurveTo(cx + r * 0.62, cy + r * 0.85, cx + r, cy + r * 0.62);
+        ctx.lineTo(cx + r, cy + r);
+        ctx.closePath();
+        ctx.fill();
+
+        // Rim inner subtle vignette
+        const rim = ctx.createRadialGradient(cx, cy, r * 0.76, cx, cy, r);
+        rim.addColorStop(0, 'rgba(0,0,0,0)');
+        rim.addColorStop(1, 'rgba(0,0,0,0.22)');
+        ctx.fillStyle = rim;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        ctx.restore();
+
+        // Adapt frosted center readout disc contrast cleanly
+        const disc = $('#dial-center-disc');
+        const light = isLightTheme();
+        if (sky.isNight) {
+          disc.style.background = 'rgba(15, 23, 38, 0.64)';
+          disc.style.color = '#f5f0e6';
+          disc.style.border = '1px solid rgba(255,255,255,0.14)';
+        } else {
+          disc.style.background = light ? 'rgba(255, 252, 246, 0.78)' : 'rgba(24, 24, 28, 0.64)';
+          disc.style.color = light ? '#1f1c18' : '#f7f3eb';
+          disc.style.border = light ? '1px solid rgba(255,255,255,0.65)' : '1px solid rgba(255,255,255,0.18)';
+        }
+      }
+
+      function describeArc(startMin, endMin, radius) {
+        const diff = ((endMin - startMin) % 1440 + 1440) % 1440;
+        if (diff < 2) return '';
+        const safeDiff = diff >= 1438 ? 1437 : diff;
+        const p1 = polar(radius, minuteToRad(startMin));
+        const p2 = polar(radius, minuteToRad(startMin + safeDiff));
+        const large = safeDiff > 720 ? 1 : 0;
+        return `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} A ${radius} ${radius} 0 ${large} 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+      }
+
+      function renderDial() {
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+        const isLive = state.dialMode === 'live';
+
+        // Update dial mode button styles
+        $('#dial-mode-alarm').className = `px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+          !isLive ? 'bg-[var(--card)] text-[var(--foreground)] shadow-sm border border-[var(--border)]' : 'text-[var(--muted-foreground)]'
+        }`;
+        $('#dial-mode-live').className = `px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+          isLive ? 'bg-[var(--card)] text-[var(--foreground)] shadow-sm border border-[var(--border)]' : 'text-[var(--muted-foreground)]'
+        }`;
+
+        // NOW anchor dot
+        const nowPos = polar(DIAL_R, minuteToRad(nowMin));
+        $('#dial-now-outer').setAttribute('cx', nowPos.x.toFixed(1));
+        $('#dial-now-outer').setAttribute('cy', nowPos.y.toFixed(1));
+        $('#dial-now-inner').setAttribute('cx', nowPos.x.toFixed(1));
+        $('#dial-now-inner').setAttribute('cy', nowPos.y.toFixed(1));
+
+        // Handle & span arc
+        const handleMin = state.dialMinutes;
+        const handlePos = polar(DIAL_R, minuteToRad(handleMin));
+        $('#dial-handle-ring').setAttribute('cx', handlePos.x.toFixed(1));
+        $('#dial-handle-ring').setAttribute('cy', handlePos.y.toFixed(1));
+        $('#dial-handle-core').setAttribute('cx', handlePos.x.toFixed(1));
+        $('#dial-handle-core').setAttribute('cy', handlePos.y.toFixed(1));
+        $('#dial-handle').style.opacity = isLive ? '0.38' : '1';
+        $('#dial-span-arc').setAttribute('d', isLive ? '' : describeArc(nowMin, handleMin, DIAL_R));
+
+        // Seconds sweep arc in live mode
+        const secArc = $('#dial-seconds-arc');
+        if (isLive) {
+          const frac = (now.getSeconds() + now.getMilliseconds() / 1000) / 60;
+          secArc.setAttribute('stroke-dashoffset', (766.55 * (1 - frac)).toFixed(1));
+          secArc.setAttribute('opacity', '0.82');
+        } else {
+          secArc.setAttribute('opacity', '0');
+        }
+
+        // Readout values
+        const displayMin = isLive ? nowMin : handleMin;
+        const pInfo = phaseInfo(displayMin);
+        $('#dial-phase-label').textContent = isLive ? `此刻 · ${pInfo.label}` : `预定唤醒 · ${pInfo.label}`;
+        if (isLive) {
+          $('#dial-time-readout').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+          $('#dial-sub-readout').textContent = `${now.getMonth() + 1}月${now.getDate()}日 周${WEEKDAYS[now.getDay()]} · ${pad(now.getSeconds())}s`;
+        } else {
+          $('#dial-time-readout').textContent = formatHM(handleMin);
+          const diffMin = ((Math.round(handleMin) - Math.floor(nowMin)) % 1440 + 1440) % 1440 || 1440;
+          const h = Math.floor(diffMin / 60);
+          const m = diffMin % 60;
+          $('#dial-sub-readout').textContent = `距此刻 ${h} 小时 ${pad(m)} 分`;
+        }
+
+        $('#quick-save-label').textContent = `存入 ${formatHM(handleMin)} 闹钟`;
+        drawSkyCanvas(displayMin);
+      }
+
+      function renderSleepCycleChips() {
+        const now = new Date();
+        const container = $('#sleep-cycle-chips');
+        const cycles = [3, 4, 5, 6];
+        container.innerHTML = cycles.map((c) => {
+          const totalMin = 14 + c * 90; // 14 min fall-asleep latency
+          const wake = new Date(now.getTime() + totalMin * 60000);
+          const wakeMin = wake.getHours() * 60 + wake.getMinutes();
+          const selected = Math.abs(state.dialMinutes - wakeMin) <= 3;
+          const isRec = c === 5;
+          return `
+            <button data-cycle-min="${wakeMin}" class="cycle-chip text-left p-2.5 rounded-2xl border transition cursor-pointer ${
+              selected ? 'border-[#e07a38] bg-[#e07a38]/12' : 'border-[var(--border)] bg-[var(--background)] hover:opacity-85'
+            }">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-num text-sm font-semibold text-[var(--foreground)]">${pad(wake.getHours())}:${pad(wake.getMinutes())}</span>
+                ${isRec ? '<span class="text-xs font-medium text-[#e07a38]">推荐</span>' : ''}
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5 font-num">${c}周期 · ${(c * 1.5).toFixed(1)}h</div>
+            </button>
+          `;
+        }).join('');
+
+        $$('.cycle-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.dialMode = 'alarm';
+            state.dialMinutes = Number(btn.dataset.cycleMin);
+            audioEngine.playTick();
+            saveState();
+            renderDial();
+            renderSleepCycleChips();
+            showToast(`已对齐至 ${formatHM(state.dialMinutes)} 完整睡眠周期`);
+          });
+        });
+      }
+
+      // Pointer drag handling on SVG dial
+      let draggingDial = false;
+      let lastTickDetent = -1;
+
+      function pointerToDialMinutes(ev) {
+        const svg = $('#dial-svg');
+        const rect = svg.getBoundingClientRect();
+        const x = ((ev.clientX - rect.left) / rect.width) * 420;
+        const y = ((ev.clientY - rect.top) / rect.height) * 420;
+        const dx = x - DIAL_CX;
+        const dy = y - DIAL_CY;
+        const raw = Math.atan2(dy, dx);
+        const norm = (raw - Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
+        const rawMin = (norm / (Math.PI * 2)) * 1440;
+        const snap = ev.shiftKey ? 1 : 5;
+        return (Math.round(rawMin / snap) * snap) % 1440;
+      }
+
+      function setupDialInteractions() {
+        const svg = $('#dial-svg');
+        const onMove = (ev) => {
+          if (!draggingDial) return;
+          const m = pointerToDialMinutes(ev);
+          if (m !== state.dialMinutes) {
+            state.dialMinutes = m;
+            const detent = Math.floor(m / 5);
+            if (detent !== lastTickDetent) {
+              lastTickDetent = detent;
+              audioEngine.playTick();
+            }
+            renderDial();
+          }
+        };
+        const onUp = (ev) => {
+          if (!draggingDial) return;
+          draggingDial = false;
+          try { svg.releasePointerCapture(ev.pointerId); } catch {}
+          saveState();
+          renderSleepCycleChips();
+        };
+
+        svg.addEventListener('pointerdown', (ev) => {
+          const rect = svg.getBoundingClientRect();
+          const x = ((ev.clientX - rect.left) / rect.width) * 420;
+          const y = ((ev.clientY - rect.top) / rect.height) * 420;
+          const dist = Math.hypot(x - DIAL_CX, y - DIAL_CY);
+          if (dist < 118) return; // Don't steal clicks inside center readout
+          draggingDial = true;
+          state.dialMode = 'alarm';
+          lastTickDetent = -1;
+          try { svg.setPointerCapture(ev.pointerId); } catch {}
+          onMove(ev);
+        });
+        svg.addEventListener('pointermove', onMove);
+        svg.addEventListener('pointerup', onUp);
+        svg.addEventListener('pointercancel', onUp);
+
+        // Keyboard accessibility
+        svg.addEventListener('keydown', (ev) => {
+          if (ev.key === 'ArrowRight' || ev.key === 'ArrowUp') {
+            ev.preventDefault();
+            state.dialMode = 'alarm';
+            state.dialMinutes = (state.dialMinutes + (ev.shiftKey ? 1 : 5)) % 1440;
+            audioEngine.playTick();
+            saveState(); renderDial(); renderSleepCycleChips();
+          } else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowDown') {
+            ev.preventDefault();
+            state.dialMode = 'alarm';
+            state.dialMinutes = (state.dialMinutes - (ev.shiftKey ? 1 : 5) + 1440) % 1440;
+            audioEngine.playTick();
+            saveState(); renderDial(); renderSleepCycleChips();
+          }
+        });
+      }
+
+      /* ============================================================
+         ALARM LIST, SPOTLIGHT & EDITOR
+      ============================================================ */
+      function toggleElementStyle(el, checked) {
+        el.dataset.checked = checked ? 'true' : 'false';
+        if (checked) {
+          el.style.backgroundColor = '#e07a38';
+          el.style.border = '1px solid #c9682a';
+        } else {
+          el.style.backgroundColor = 'var(--border)';
+          el.style.border = '1px solid transparent';
+        }
+      }
+
+      function renderSpotlightAndHeader() {
+        const soonest = getSoonestAlarm();
+        const headerHint = $('#header-next-hint');
+        const countdownEl = $('#spotlight-countdown');
+        const content = $('#spotlight-content');
+        const enabledCount = state.alarms.filter((a) => a.enabled).length;
+
+        $('#queue-summary').textContent = `共 ${enabledCount} 个启用中 · 总计 ${state.alarms.length} 个`;
+        const hour = new Date().getHours();
+        const q = POETIC_QUOTES.find((item) => hour >= item.range[0] && hour < item.range[1]) || POETIC_QUOTES[1];
+        $('#poetic-quote').textContent = q.text;
+
+        if (!soonest) {
+          headerHint.textContent = '当前无启用闹钟 · 可在表盘拖拽设定';
+          countdownEl.textContent = '未开启';
+          content.innerHTML = `
+            <div class="py-4 text-center">
+              <div class="font-num text-3xl font-light text-[var(--muted-foreground)]">--:--</div>
+              <p class="text-xs text-[var(--muted-foreground)] mt-2">开启任意闹钟或点击左侧表盘快速创建</p>
+            </div>
+          `;
+          return;
+        }
+
+        const { alarm, date } = soonest;
+        const ms = date.getTime() - Date.now();
+        headerHint.textContent = `下次 ${pad(alarm.hour)}:${pad(alarm.minute)} · 距今 ${formatDurationCN(ms)}`;
+        countdownEl.textContent = `距今 ${formatDuration(ms)}`;
+        const rt = getRingtoneName(alarm.ringtone);
+        const ch = CHALLENGES.find((c) => c.id === alarm.challenge)?.name || '温柔滑醒';
+
+        content.innerHTML = `
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <div class="font-num text-5xl font-semibold tracking-tight text-[var(--foreground)] leading-none">${pad(alarm.hour)}:${pad(alarm.minute)}</div>
+              <div class="text-sm font-medium text-[var(--foreground)] mt-2">${escapeHtml(alarm.label || '每日唤醒')}</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-1">${dayLabel(alarm.days)} · 预计 ${date.getMonth() + 1}月${date.getDate()}日 周${WEEKDAYS[date.getDay()]}</div>
+            </div>
+            <button data-spot-edit="${alarm.id}" class="px-3 py-1.5 rounded-full text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:opacity-80 transition cursor-pointer">编辑</button>
+          </div>
+          <div class="mt-4 pt-4 border-t border-[var(--border)] flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
+            <button data-spot-play="${alarm.ringtone}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)] hover:border-[#e07a38] hover:text-[var(--foreground)] transition cursor-pointer">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              <span>${escapeHtml(rt)}</span>
+            </button>
+            <span class="px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)]">${alarm.sunrise > 0 ? `渐亮 ${alarm.sunrise}m` : '直接响铃'}</span>
+            <span class="px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)]">${ch}</span>
+          </div>
+        `;
+
+        const editBtn = $('[data-spot-edit]');
+        if (editBtn) editBtn.addEventListener('click', () => openEditor(alarm.id));
+        const playBtn = $('[data-spot-play]');
+        if (playBtn) playBtn.addEventListener('click', () => {
+          const playing = audioEngine.togglePreview(playBtn.dataset.spotPlay, () => renderSpotlightAndHeader());
+          if (playing) showToast(`正在试听：${rt}`);
+        });
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, (s) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[s]));
+      }
+
+      function renderAlarmQueue() {
+        const container = $('#dial-alarm-queue');
+        if (!state.alarms.length) {
+          container.innerHTML = `<p class="text-xs text-[var(--muted-foreground)] py-4 text-center">还没有闹钟，快拖动左侧表盘添加一个吧</p>`;
+          return;
+        }
+        const sorted = [...state.alarms].sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute));
+        const preview = sorted.slice(0, 4);
+        container.innerHTML = preview.map((alm) => {
+          const ch = CHALLENGES.find((c) => c.id === alm.challenge)?.name || '';
+          return `
+            <div class="py-3 flex items-center justify-between gap-3 group">
+              <button data-queue-edit="${alm.id}" class="text-left min-w-0 flex-1 cursor-pointer">
+                <div class="flex items-baseline gap-2.5">
+                  <span class="font-num text-xl font-semibold ${alm.enabled ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}">${pad(alm.hour)}:${pad(alm.minute)}</span>
+                  <span class="text-xs truncate ${alm.enabled ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}">${escapeHtml(alm.label || '闹钟')}</span>
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">${dayLabel(alm.days)} · ${ch}</div>
+              </button>
+              <button data-toggle-id="${alm.id}" class="toggle-track" aria-label="切换闹钟开关"></button>
+            </div>
+          `;
+        }).join('');
+
+        preview.forEach((alm) => {
+          const btn = container.querySelector(`[data-toggle-id="${alm.id}"]`);
+          btn.innerHTML = '<span class="toggle-thumb bg-white"></span>';
+          toggleElementStyle(btn, alm.enabled);
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            alm.enabled = !alm.enabled;
+            toggleElementStyle(btn, alm.enabled);
+            saveState();
+            renderSpotlightAndHeader();
+            renderAlarmQueue();
+            renderAlarmsPage();
+          });
+        });
+
+        container.querySelectorAll('[data-queue-edit]').forEach((b) => {
+          b.addEventListener('click', () => openEditor(b.dataset.queueEdit));
+        });
+      }
+
+      function renderAlarmsPage() {
+        const grid = $('#alarms-grid');
+        const enabled = state.alarms.filter((a) => a.enabled).length;
+        $('#alarms-page-subtitle').textContent = `已启用 ${enabled} / ${state.alarms.length} 个闹钟 · 支持拖拽表盘设定与即时试响`;
+
+        if (!state.alarms.length) {
+          grid.innerHTML = `
+            <div class="col-span-full rounded-3xl bg-[var(--card)] border border-dashed border-[var(--border)] p-10 text-center">
+              <p class="text-sm font-medium text-[var(--foreground)]">暂未设定闹钟</p>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1">点击右上角“新建闹钟”或前往表盘拖拽创建</p>
+            </div>
+          `;
+          return;
+        }
+
+        const sorted = [...state.alarms].sort((a, b) => (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute));
+        grid.innerHTML = sorted.map((alm) => {
+          const rt = escapeHtml(getRingtoneName(alm.ringtone));
+          const ch = CHALLENGES.find((c) => c.id === alm.challenge)?.name || '温柔滑醒';
+          const isNight = alm.hour >= 20 || alm.hour < 5;
+          return `
+            <article class="rounded-3xl bg-[var(--card)] border border-[var(--card-border)] p-5 shadow-sm flex flex-col justify-between transition ${alm.enabled ? '' : 'opacity-70'}">
+              <div>
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-num text-4xl font-semibold tracking-tight text-[var(--foreground)] leading-none">${pad(alm.hour)}:${pad(alm.minute)}</span>
+                      <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">${isNight ? '晚间' : alm.hour < 12 ? '清晨' : '午后'}</span>
+                    </div>
+                    <h3 class="text-sm font-medium text-[var(--foreground)] mt-2.5">${escapeHtml(alm.label || '每日唤醒')}</h3>
+                  </div>
+                  <button data-card-toggle="${alm.id}" class="toggle-track mt-1" aria-label="开关此闹钟"></button>
+                </div>
+
+                <!-- Weekday Dots -->
+                <div class="flex items-center gap-1.5 mt-4">
+                  ${WEEKDAYS.map((w, i) => {
+                    const active = alm.days?.includes(i);
+                    return `<span class="w-6 h-6 rounded-full text-xs flex items-center justify-center border ${
+                      active ? 'border-[#e07a38] bg-[#e07a38]/15 text-[#e07a38] font-medium' : 'border-[var(--border)] text-[var(--muted-foreground)] opacity-60'
+                    }">${w}</span>`;
+                  }).join('')}
+                </div>
+
+                <!-- Meta specs -->
+                <div class="mt-4 flex flex-wrap gap-1.5 text-xs text-[var(--muted-foreground)]">
+                  <span class="px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)]">${rt}</span>
+                  <span class="px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)]">${alm.sunrise > 0 ? `渐亮${alm.sunrise}m` : '无渐亮'}</span>
+                  <span class="px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border)]">${ch}</span>
+                </div>
+              </div>
+
+              <div class="mt-5 pt-3 border-t border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+                <button data-card-demo="${alm.id}" class="text-[#e07a38] font-medium hover:opacity-80 cursor-pointer">试响预览</button>
+                <div class="flex items-center gap-3 text-[var(--muted-foreground)]">
+                  <button data-card-dup="${alm.id}" class="hover:text-[var(--foreground)] cursor-pointer">复制</button>
+                  <button data-card-edit="${alm.id}" class="hover:text-[var(--foreground)] cursor-pointer font-medium">编辑</button>
+                  <button data-card-del="${alm.id}" class="hover:text-[var(--error)] cursor-pointer">删除</button>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        sorted.forEach((alm) => {
+          const tBtn = grid.querySelector(`[data-card-toggle="${alm.id}"]`);
+          tBtn.innerHTML = '<span class="toggle-thumb bg-white"></span>';
+          toggleElementStyle(tBtn, alm.enabled);
+          tBtn.addEventListener('click', () => {
+            alm.enabled = !alm.enabled;
+            saveState();
+            renderSpotlightAndHeader();
+            renderAlarmQueue();
+            renderAlarmsPage();
+          });
+        });
+
+        grid.querySelectorAll('[data-card-edit]').forEach((b) => b.addEventListener('click', () => openEditor(b.dataset.cardEdit)));
+        grid.querySelectorAll('[data-card-demo]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const alm = state.alarms.find((x) => x.id === b.dataset.cardDemo);
+            if (alm) openWakeOverlay(alm, true);
+          });
+        });
+        grid.querySelectorAll('[data-card-dup]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const src = state.alarms.find((x) => x.id === b.dataset.cardDup);
+            if (!src) return;
+            state.alarms.push({ ...structuredClone(src), id: 'alm_' + Date.now(), label: (src.label || '闹钟') + ' 副本' });
+            saveState();
+            renderAlarmsPage(); renderAlarmQueue(); renderSpotlightAndHeader();
+            showToast('已复制闹钟');
+          });
+        });
+        grid.querySelectorAll('[data-card-del]').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.alarms = state.alarms.filter((x) => x.id !== b.dataset.cardDel);
+            saveState();
+            renderAlarmsPage(); renderAlarmQueue(); renderSpotlightAndHeader();
+            showToast('已删除闹钟');
+          });
+        });
+      }
+
+      /* ----- Editor Modal ----- */
+      let editingId = null;
+      let editorDraft = null;
+
+      function openEditor(id = null, presetMinutes = null) {
+        editingId = id;
+        if (id) {
+          const existing = state.alarms.find((a) => a.id === id);
+          if (!existing) return;
+          editorDraft = structuredClone(existing);
+          $('#editor-title').textContent = '编辑闹钟';
+          $('#btn-editor-delete').classList.remove('hidden');
+        } else {
+          const minVal = presetMinutes ?? state.dialMinutes;
+          editorDraft = {
+            id: 'alm_' + Date.now(),
+            hour: Math.floor(minVal / 60),
+            minute: Math.round(minVal % 60),
+            label: '晨间唤醒',
+            days: [1, 2, 3, 4, 5],
+            enabled: true,
+            ringtone: 'chime',
+            sunrise: 15,
+            challenge: 'breath',
+            snooze: true
+          };
+          $('#editor-title').textContent = '新建闹钟';
+          $('#btn-editor-delete').classList.add('hidden');
+        }
+
+        $('#editor-time').value = `${pad(editorDraft.hour)}:${pad(editorDraft.minute)}`;
+        $('#editor-label').value = editorDraft.label;
+        $('#editor-sunrise').value = String(editorDraft.sunrise);
+        toggleElementStyle($('#editor-snooze-toggle'), editorDraft.snooze);
+
+        const rtObj = getAllRingtones().find((r) => r.id === editorDraft.ringtone);
+        state.editorRtCat = rtObj?.category || 'ios';
+        renderEditorChoices();
+        const modal = $('#editor-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeEditor() {
+        audioEngine.stopPreview();
+        const modal = $('#editor-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function renderEditorChoices() {
+        // Weekdays
+        const daysWrap = $('#editor-days');
+        daysWrap.innerHTML = WEEKDAYS.map((w, i) => {
+          const on = editorDraft.days.includes(i);
+          return `<button type="button" data-day="${i}" class="py-2 rounded-xl text-xs font-medium border transition cursor-pointer ${
+            on ? 'border-[#e07a38] bg-[#e07a38]/15 text-[#e07a38]' : 'border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)]'
+          }">周${w}</button>`;
+        }).join('');
+        daysWrap.querySelectorAll('[data-day]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const d = Number(b.dataset.day);
+            if (editorDraft.days.includes(d)) editorDraft.days = editorDraft.days.filter((x) => x !== d);
+            else editorDraft.days = [...editorDraft.days, d].sort((a, b2) => a - b2);
+            renderEditorChoices();
+          });
+        });
+
+        // Ringtones with category filter & live preview
+        $$('.ed-cat-btn').forEach((b) => {
+          const on = b.dataset.edCat === state.editorRtCat;
+          b.style.borderColor = on ? '#e07a38' : 'var(--border)';
+          b.style.backgroundColor = on ? 'rgba(224,122,56,0.14)' : 'var(--background)';
+          b.style.color = on ? '#e07a38' : 'var(--muted-foreground)';
+        });
+
+        const rtWrap = $('#editor-ringtones');
+        const filteredRts = getAllRingtones().filter((r) => r.category === state.editorRtCat);
+        if (!filteredRts.length && state.editorRtCat === 'custom') {
+          rtWrap.innerHTML = `
+            <div class="col-span-2 py-4 px-3 rounded-2xl border border-dashed border-[var(--border)] text-center text-xs text-[var(--muted-foreground)]">
+              尚未导入本地音乐 · 可前往「声景」底部点击「导入音频」添加 MP3 / M4A
+            </div>
+          `;
+        } else {
+          rtWrap.innerHTML = filteredRts.map((r) => {
+            const sel = editorDraft.ringtone === r.id;
+            const playing = audioEngine.previewType === r.id;
+            return `
+              <button type="button" data-rt="${escapeHtml(r.id)}" class="p-2.5 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                sel ? 'border-[#e07a38] bg-[#e07a38]/10' : 'border-[var(--border)] bg-[var(--background)] hover:opacity-85'
+              }">
+                <div class="min-w-0">
+                  <div class="text-xs font-medium text-[var(--foreground)] truncate">${escapeHtml(r.name)}</div>
+                  <div class="text-xs text-[var(--muted-foreground)] truncate">${escapeHtml(r.desc)}</div>
+                </div>
+                <span class="shrink-0 flex items-end gap-0.5 h-3.5 w-4 justify-center">
+                  ${playing
+                    ? '<span class="w-0.5 h-3 bg-[#e07a38] playing-bar"></span><span class="w-0.5 h-3 bg-[#e07a38] playing-bar" style="animation-delay:0.2s"></span><span class="w-0.5 h-3 bg-[#e07a38] playing-bar" style="animation-delay:0.4s"></span>'
+                    : '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" class="opacity-50"><path d="M8 5v14l11-7z"/></svg>'
+                  }
+                </span>
+              </button>
+            `;
+          }).join('');
+          rtWrap.querySelectorAll('[data-rt]').forEach((b) => {
+            b.addEventListener('click', () => {
+              editorDraft.ringtone = b.dataset.rt;
+              audioEngine.togglePreview(b.dataset.rt, () => renderEditorChoices());
+              renderEditorChoices();
+            });
+          });
+        }
+
+        // Challenges
+        const chWrap = $('#editor-challenges');
+        chWrap.innerHTML = CHALLENGES.map((c) => {
+          const sel = editorDraft.challenge === c.id;
+          return `
+            <button type="button" data-chal="${c.id}" class="p-2.5 rounded-2xl border text-left transition cursor-pointer ${
+              sel ? 'border-[#e07a38] bg-[#e07a38]/10' : 'border-[var(--border)] bg-[var(--background)] hover:opacity-85'
+            }">
+              <div class="text-xs font-medium text-[var(--foreground)]">${c.name}</div>
+              <div class="text-xs text-[var(--muted-foreground)] mt-0.5">${c.desc}</div>
+            </button>
+          `;
+        }).join('');
+        chWrap.querySelectorAll('[data-chal]').forEach((b) => {
+          b.addEventListener('click', () => {
+            editorDraft.challenge = b.dataset.chal;
+            renderEditorChoices();
+          });
+        });
+      }
+
+      function renderMusicLibrary() {
+        const grid = $('#music-library-grid');
+        if (!grid) return;
+        $$('.lib-cat-btn').forEach((b) => {
+          const on = b.dataset.libCat === state.musicCat;
+          b.className = `lib-cat-btn px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+            on ? 'bg-[var(--card)] text-[var(--foreground)] shadow-sm border border-[var(--border)]' : 'text-[var(--muted-foreground)]'
+          }`;
+        });
+
+        const items = getAllRingtones().filter((r) => r.category === state.musicCat);
+        const soonestAlm = getSoonestAlarm()?.alarm || state.alarms[0] || null;
+        if (!items.length && state.musicCat === 'custom') {
+          grid.innerHTML = `
+            <div class="col-span-full py-8 px-4 rounded-2xl border border-dashed border-[var(--border)] text-center">
+              <p class="text-sm font-medium text-[var(--foreground)]">还没有导入本地歌曲</p>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1">点击右上角「导入音频」，选择手机里的 MP3 / M4A / WAV 文件即可离线保存为闹铃</p>
+            </div>
+          `;
+          return;
+        }
+
+        grid.innerHTML = items.map((r) => {
+          const playing = audioEngine.previewType === r.id;
+          const isCurrent = soonestAlm && soonestAlm.ringtone === r.id;
+          const isCustom = r.category === 'custom';
+          return `
+            <div class="p-3.5 rounded-2xl border transition flex flex-col justify-between gap-3 ${
+              playing || isCurrent ? 'border-[#e07a38] bg-[#e07a38]/8' : 'border-[var(--border)] bg-[var(--background)]'
+            }">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-sm font-medium text-[var(--foreground)] truncate">${escapeHtml(r.name)}</div>
+                  <div class="text-xs text-[var(--muted-foreground)] mt-0.5 truncate">${escapeHtml(r.desc)}</div>
+                </div>
+                <button type="button" data-lib-play="${escapeHtml(r.id)}" aria-label="试听"
+                  class="shrink-0 w-8 h-8 rounded-full border flex items-center justify-center transition cursor-pointer ${
+                    playing ? 'border-[#e07a38] bg-[#e07a38] text-white' : 'border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[#e07a38]'
+                  }">
+                  ${playing
+                    ? '<span class="flex items-end gap-0.5 h-3"><span class="w-0.5 h-3 bg-white playing-bar"></span><span class="w-0.5 h-3 bg-white playing-bar" style="animation-delay:0.2s"></span></span>'
+                    : '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'
+                  }
+                </button>
+              </div>
+              <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs">
+                <button type="button" data-lib-apply="${escapeHtml(r.id)}" class="font-medium transition cursor-pointer ${isCurrent ? 'text-[#e07a38]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'}">
+                  ${isCurrent ? '当前默认铃音' : '设为下次铃音'}
+                </button>
+                ${isCustom ? `<button type="button" data-lib-del="${escapeHtml(r.id)}" class="text-[var(--error)] hover:opacity-80 cursor-pointer">移除</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('[data-lib-play]').forEach((b) => {
+          b.addEventListener('click', () => {
+            audioEngine.togglePreview(b.dataset.libPlay, () => renderMusicLibrary());
+            renderMusicLibrary();
+          });
+        });
+        grid.querySelectorAll('[data-lib-apply]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const target = getSoonestAlarm()?.alarm || state.alarms[0];
+            if (!target) { showToast('请先创建一个闹钟'); return; }
+            target.ringtone = b.dataset.libApply;
+            saveState();
+            renderMusicLibrary();
+            renderSpotlightAndHeader();
+            renderAlarmsPage();
+            showToast(`已将「${getRingtoneName(target.ringtone)}」设为 ${pad(target.hour)}:${pad(target.minute)} 铃音`);
+          });
+        });
+        grid.querySelectorAll('[data-lib-del]').forEach((b) => {
+          b.addEventListener('click', async () => {
+            const id = b.dataset.libDel;
+            if (audioEngine.previewType === id) audioEngine.stopPreview();
+            state.customTracks = state.customTracks.filter((t) => t.id !== id);
+            state.alarms.forEach((a) => { if (a.ringtone === id) a.ringtone = 'ios_marimba'; });
+            await customAudioDB.del(id).catch(() => {});
+            saveState();
+            renderMusicLibrary();
+            renderSpotlightAndHeader();
+            renderAlarmsPage();
+            showToast('已移除本地音频');
+          });
+        });
+      }
+
+      /* ============================================================
+         POWER NAP TIMER
+      ============================================================ */
+      const nap = {
+        totalSec: 20 * 60,
+        remainingSec: 20 * 60,
+        running: false,
+        endAt: 0,
+        raf: null
+      };
+
+      function updateNapUI() {
+        const mins = Math.floor(nap.remainingSec / 60);
+        const secs = Math.floor(nap.remainingSec % 60);
+        $('#nap-countdown-display').textContent = `${pad(mins)}:${pad(secs)}`;
+        const frac = nap.totalSec > 0 ? nap.remainingSec / nap.totalSec : 1;
+        $('#nap-progress-ring').setAttribute('stroke-dashoffset', (691.15 * (1 - frac)).toFixed(1));
+        $('#btn-nap-toggle').textContent = nap.running ? '暂停小憩' : (nap.remainingSec < nap.totalSec && nap.remainingSec > 0 ? '继续小憩' : '开始小憩');
+      }
+
+      function napTick() {
+        if (!nap.running) return;
+        const left = Math.max(0, (nap.endAt - Date.now()) / 1000);
+        nap.remainingSec = left;
+        updateNapUI();
+        if (left <= 0) {
+          nap.running = false;
+          $('#nap-status-label').textContent = '小憩结束，欢迎回到清醒';
+          audioEngine.stopMixer(0.8);
+          updateMixerButton();
+          openWakeOverlay({
+            id: 'nap_wake', hour: new Date().getHours(), minute: new Date().getMinutes(),
+            label: '午后小憩完成', ringtone: 'chime', sunrise: 15, challenge: 'slide', snooze: false
+          }, true);
+          return;
+        }
+        nap.raf = requestAnimationFrame(napTick);
+      }
+
+      function setNapMinutes(m) {
+        nap.running = false;
+        cancelAnimationFrame(nap.raf);
+        nap.totalSec = m * 60;
+        nap.remainingSec = nap.totalSec;
+        $('#nap-duration-slider').value = String(m);
+        $('#nap-slider-val').textContent = `${m} 分钟`;
+        const hints = { 15: '灵感快充 · 零昏沉感', 20: 'NASA 宇航小憩 · 恢复敏锐度', 30: '深度回血 · 放松肩颈', 90: '完整睡眠周期 · 彻底焕新' };
+        $('#nap-status-label').textContent = hints[m] || `安静放松 ${m} 分钟`;
+        $$('.nap-preset').forEach((b) => {
+          const on = Number(b.dataset.nap) === m;
+          b.style.borderColor = on ? '#e07a38' : 'var(--border)';
+          b.style.backgroundColor = on ? 'rgba(224,122,56,0.1)' : 'var(--background)';
+        });
+        updateNapUI();
+      }
+
+      /* ============================================================
+         SOUNDSCAPE MIXER UI & VISUALIZER
+      ============================================================ */
+      let sleepTimerEnd = 0;
+      let sleepTimerHandle = null;
+
+      function updateMixerButton() {
+        const btn = $('#btn-mixer-master');
+        if (audioEngine.mixerRunning) {
+          btn.textContent = '暂停声景';
+          btn.style.backgroundColor = '#e07a38';
+          btn.style.color = '#ffffff';
+          btn.style.borderColor = '#c85c27';
+        } else {
+          btn.textContent = '开始播放';
+          btn.style.backgroundColor = 'var(--background)';
+          btn.style.color = 'var(--foreground)';
+          btn.style.borderColor = 'var(--border)';
+        }
+      }
+
+      function renderMixerTracks() {
+        const wrap = $('#mixer-tracks');
+        wrap.innerHTML = SOUND_TRACKS.map((tr) => {
+          const val = state.trackVols[tr.id] ?? 0;
+          return `
+            <div class="p-3.5 rounded-2xl bg-[var(--background)] border border-[var(--border)]">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <div>
+                  <span class="text-sm font-medium text-[var(--foreground)]">${tr.name}</span>
+                  <span class="text-xs text-[var(--muted-foreground)] ml-2">${tr.desc}</span>
+                </div>
+                <span id="vol-label-${tr.id}" class="font-num text-xs font-medium text-[var(--foreground)]">${val}%</span>
+              </div>
+              <input data-track="${tr.id}" type="range" min="0" max="100" value="${val}" class="track-slider tactile-range w-full bg-[var(--border)]" />
+            </div>
+          `;
+        }).join('');
+
+        wrap.querySelectorAll('.track-slider').forEach((sl) => {
+          sl.addEventListener('input', () => {
+            const id = sl.dataset.track;
+            const v = Number(sl.value);
+            state.trackVols[id] = v;
+            $(`#vol-label-${id}`).textContent = `${v}%`;
+            if (v > 0 && !audioEngine.mixerRunning) {
+              audioEngine.startMixer();
+              updateMixerButton();
+            }
+            audioEngine.updateMixerVolumes();
+            saveState();
+          });
+        });
+      }
+
+      function drawMixerCanvas() {
+        const canvas = $('#mixer-canvas');
+        if (!canvas || state.activeTab !== 'sound') return;
+        const ctx = canvas.getContext('2d');
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        const light = isLightTheme();
+        const activeEnergy = audioEngine.mixerRunning
+          ? Object.values(state.trackVols).reduce((a, b) => a + b, 0) / 500 * (state.mixerMasterVol / 100)
+          : 0.08;
+        const t = Date.now() / 700;
+
+        // Draw 3 warm layered sine waves representing organic soundscape
+        const layers = [
+          { amp: 14 + activeEnergy * 42, freq: 0.014, speed: 1.0, alpha: 0.35, color: '#e07a38' },
+          { amp: 10 + activeEnergy * 30, freq: 0.022, speed: -0.7, alpha: 0.25, color: light ? '#0284c7' : '#38bdf8' },
+          { amp: 8 + activeEnergy * 24, freq: 0.031, speed: 1.4, alpha: 0.2, color: '#f59e0b' }
+        ];
+        layers.forEach((ly) => {
+          ctx.beginPath();
+          for (let x = 0; x <= W; x += 6) {
+            const envelope = Math.sin((x / W) * Math.PI);
+            const y = H / 2 + Math.sin(x * ly.freq + t * ly.speed) * ly.amp * envelope;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = ly.color;
+          ctx.globalAlpha = audioEngine.mixerRunning ? ly.alpha + 0.35 : 0.22;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+        });
+        ctx.globalAlpha = 1;
+      }
+
+      /* ============================================================
+         OVERLAY A: BEDSIDE STANDBY MODE
+      ============================================================ */
+      let lastFlipMin = '', lastFlipHour = '', lastFlipSec = '';
+
+      function buildStandbyAnalogTicks() {
+        const g = $('#standby-analog-ticks');
+        g.innerHTML = '';
+        for (let i = 0; i < 60; i++) {
+          const rad = (i / 60) * Math.PI * 2 - Math.PI / 2;
+          const major = i % 5 === 0;
+          const r1 = major ? 120 : 126;
+          const r2 = 132;
+          const l = document.createElementNS(SVG_NS, 'line');
+          l.setAttribute('x1', (150 + Math.cos(rad) * r1).toFixed(1));
+          l.setAttribute('y1', (150 + Math.sin(rad) * r1).toFixed(1));
+          l.setAttribute('x2', (150 + Math.cos(rad) * r2).toFixed(1));
+          l.setAttribute('y2', (150 + Math.sin(rad) * r2).toFixed(1));
+          l.setAttribute('stroke', major ? 'rgba(244,239,230,0.8)' : 'rgba(244,239,230,0.28)');
+          l.setAttribute('stroke-width', major ? '2.2' : '1');
+          l.setAttribute('stroke-linecap', 'round');
+          g.appendChild(l);
+        }
+      }
+
+      function applyStandbyFace(face) {
+        state.standbyFace = face;
+        saveState();
+        $$('.standby-face-btn').forEach((b) => {
+          const on = b.dataset.face === face;
+          b.style.backgroundColor = on ? 'rgba(255,255,255,0.16)' : 'transparent';
+          b.style.color = on ? '#ffffff' : 'rgba(255,255,255,0.6)';
+        });
+        $('#standby-face-flip').classList.toggle('hidden', face !== 'flip');
+        $('#standby-face-amber').classList.toggle('hidden', face !== 'amber');
+        $('#standby-face-analog').classList.toggle('hidden', face !== 'analog');
+        updateStandbyClock();
+      }
+
+      function triggerFlipAnim(id) {
+        const el = $(id);
+        if (!el) return;
+        el.classList.remove('flipping');
+        void el.offsetWidth;
+        el.classList.add('flipping');
+      }
+
+      function updateStandbyClock() {
+        const ov = $('#standby-overlay');
+        if (ov.classList.contains('hidden')) return;
+        const now = new Date();
+        const hh = pad(now.getHours());
+        const mm = pad(now.getMinutes());
+        const ss = pad(now.getSeconds());
+
+        if (hh !== lastFlipHour) { $('#flip-hh').textContent = hh; if (lastFlipHour) triggerFlipAnim('#flip-hh'); lastFlipHour = hh; }
+        if (mm !== lastFlipMin) { $('#flip-mm').textContent = mm; if (lastFlipMin) triggerFlipAnim('#flip-mm'); lastFlipMin = mm; }
+        if (ss !== lastFlipSec) { $('#flip-ss').textContent = ss; lastFlipSec = ss; }
+
+        $('#amber-time').textContent = `${hh}:${mm}`;
+        $('#amber-sec').textContent = ss;
+        $('#standby-date-line').textContent = `${now.getMonth() + 1}月${now.getDate()}日 · 星期${WEEKDAYS[now.getDay()]}`;
+
+        const secDeg = now.getSeconds() * 6;
+        const minDeg = now.getMinutes() * 6 + now.getSeconds() * 0.1;
+        const hrDeg = (now.getHours() % 12) * 30 + now.getMinutes() * 0.5;
+        $('#standby-hour-hand').setAttribute('transform', `rotate(${hrDeg} 150 150)`);
+        $('#standby-min-hand').setAttribute('transform', `rotate(${minDeg} 150 150)`);
+        $('#standby-sec-hand').setAttribute('transform', `rotate(${secDeg} 150 150)`);
+
+        const soonest = getSoonestAlarm(now);
+        $('#standby-next-alarm').querySelector('span').textContent = soonest
+          ? `下次唤醒 ${pad(soonest.alarm.hour)}:${pad(soonest.alarm.minute)} · ${soonest.alarm.label || '闹钟'}`
+          : '暂无启用闹钟';
+      }
+
+      /* ============================================================
+         OVERLAY B: SUNRISE WAKE SIMULATION & 4 CHALLENGES
+      ============================================================ */
+      const wake = {
+        active: false,
+        alarm: null,
+        isDemo: false,
+        muted: false,
+        progress: 0, // 0 -> 100
+        autoRamp: null,
+        snoozeQuota: 3,
+        challengeTimers: []
+      };
+
+      function clearChallengeTimers() {
+        wake.challengeTimers.forEach((id) => { clearTimeout(id); clearInterval(id); });
+        wake.challengeTimers = [];
+      }
+
+      function drawSunriseCanvas() {
+        const canvas = $('#sunrise-canvas');
+        if (!canvas || !wake.active) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = canvas.clientWidth || window.innerWidth;
+        const h = canvas.clientHeight || window.innerHeight;
+        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+          canvas.width = Math.floor(w * dpr);
+          canvas.height = Math.floor(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const p = wake.progress / 100; // 0 dark night -> 1 golden morning
+        const top = lerpColor([11, 20, 36], [96, 152, 204], p);
+        const mid = lerpColor([24, 34, 58], [234, 152, 92], Math.min(1, p * 1.15));
+        const bot = lerpColor([42, 46, 68], [254, 232, 166], p);
+
+        const g = ctx.createLinearGradient(0, 0, 0, h);
+        g.addColorStop(0, rgb(top));
+        g.addColorStop(0.55, rgb(mid));
+        g.addColorStop(1, rgb(bot));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+
+        // Rising solar disc
+        const sunY = h * (0.98 - p * 0.56);
+        const sunR = Math.min(w, h) * (0.14 + p * 0.08);
+        const halo = ctx.createRadialGradient(w / 2, sunY, sunR * 0.2, w / 2, sunY, sunR * 4.2);
+        halo.addColorStop(0, `rgba(255, 248, 214, ${(0.22 + p * 0.72).toFixed(2)})`);
+        halo.addColorStop(0.4, `rgba(251, 176, 86, ${(0.12 + p * 0.42).toFixed(2)})`);
+        halo.addColorStop(1, 'rgba(251, 146, 60, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(w / 2, sunY, sunR * 4.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = `rgba(255, 250, 224, ${(0.35 + p * 0.65).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(w / 2, sunY, sunR * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Horizon ink readability adjustment
+        const ov = $('#wake-overlay');
+        ov.style.color = p > 0.76 ? '#261e16' : '#f8f4ec';
+        const cardAlpha = (0.26 + Math.max(0, p - 0.45) * 0.42).toFixed(2);
+        const chalBox = $('#wake-challenge-box');
+        const demoBar = $('#wake-demo-bar');
+        if (chalBox) chalBox.style.backgroundColor = `rgba(14, 16, 20, ${cardAlpha})`;
+        if (demoBar) demoBar.style.backgroundColor = `rgba(14, 16, 20, ${(0.22 + Math.max(0, p - 0.45) * 0.36).toFixed(2)})`;
+        $('#wake-phase-caption').textContent = p < 0.3 ? '拂晓将至 · 轻柔唤醒' : p < 0.72 ? '晨曦微露 · 光晕渐升' : '早安 · 天空已明亮';
+      }
+
+      function completeWakeSuccess(msg = '早安！愿你拥有清朗而从容的一天。') {
+        clearChallengeTimers();
+        audioEngine.stopRing();
+        const box = $('#wake-challenge-box');
+        box.innerHTML = `
+          <div class="py-4 space-y-3">
+            <div class="w-12 h-12 rounded-full mx-auto flex items-center justify-center bg-amber-300/25 border border-amber-200/50">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+            </div>
+            <div class="font-serif-poetic text-lg font-semibold">已完成晨间唤醒</div>
+            <p class="text-xs opacity-85 leading-relaxed">${msg}</p>
+            <button id="btn-wake-done" class="mt-2 px-6 py-2 rounded-full text-xs font-medium bg-white text-neutral-900 hover:opacity-90 transition cursor-pointer">开启美好一天</button>
+          </div>
+        `;
+        wake.progress = 100;
+        $('#wake-sunrise-scrub').value = '100';
+        $('#wake-progress-val').textContent = '100%';
+        drawSunriseCanvas();
+        $('#btn-wake-snooze').classList.add('hidden');
+        $('#btn-wake-done').addEventListener('click', closeWakeOverlay);
+      }
+
+      function renderWakeChallenge(type) {
+        clearChallengeTimers();
+        const box = $('#wake-challenge-box');
+        $$('.demo-chal-btn').forEach((b) => {
+          const on = b.dataset.demoChal === type;
+          b.style.backgroundColor = on ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.16)';
+          b.style.color = on ? '#1a1612' : '#ffffff';
+        });
+
+        if (type === 'slide') {
+          box.innerHTML = `
+            <p class="text-xs opacity-85 mb-4">向右拖动晨光圆钮，迎接新的一天</p>
+            <div id="slide-track" class="relative h-14 rounded-full bg-black/25 border border-white/25 overflow-hidden select-none touch-none">
+              <div id="slide-fill" class="absolute inset-y-0 left-0 bg-gradient-to-r from-amber-500/60 to-amber-200/75 rounded-full" style="width: 56px;"></div>
+              <div class="absolute inset-0 flex items-center justify-center text-xs font-medium tracking-widest pointer-events-none opacity-85">滑动关闭闹钟 →</div>
+              <div id="slide-knob" class="absolute top-1 left-1 w-12 h-12 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center shadow-lg cursor-grab active:cursor-grabbing">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </div>
+            </div>
+          `;
+          const track = $('#slide-track');
+          const knob = $('#slide-knob');
+          const fill = $('#slide-fill');
+          let sliding = false, startX = 0, maxX = 0;
+
+          knob.addEventListener('pointerdown', (e) => {
+            sliding = true;
+            startX = e.clientX;
+            maxX = Math.max(10, track.clientWidth - 56);
+            try { knob.setPointerCapture(e.pointerId); } catch {}
+          });
+          knob.addEventListener('pointermove', (e) => {
+            if (!sliding) return;
+            const dx = Math.min(maxX, Math.max(0, e.clientX - startX));
+            knob.style.transform = `translateX(${dx}px)`;
+            fill.style.width = `${56 + dx}px`;
+            if (dx >= maxX * 0.92) {
+              sliding = false;
+              audioEngine.playTick();
+              completeWakeSuccess();
+            }
+          });
+          const endSlide = () => {
+            if (!sliding) return;
+            sliding = false;
+            knob.style.transform = 'translateX(0)';
+            fill.style.width = '56px';
+          };
+          knob.addEventListener('pointerup', endSlide);
+          knob.addEventListener('pointercancel', endSlide);
+
+        } else if (type === 'math') {
+          let solved = 0;
+          const makeQ = () => {
+            const a = 12 + Math.floor(Math.random() * 26);
+            const b = 7 + Math.floor(Math.random() * 19);
+            const isMul = solved === 1 && Math.random() > 0.4;
+            if (isMul) {
+              const x = 4 + Math.floor(Math.random() * 6);
+              const y = 3 + Math.floor(Math.random() * 7);
+              return { q: `${x} × ${y}`, ans: x * y };
+            }
+            return Math.random() > 0.45
+              ? { q: `${a} + ${b}`, ans: a + b }
+              : { q: `${a + 12} − ${b}`, ans: a + 12 - b };
+          };
+          let cur = makeQ();
+          let typed = '';
+
+          const drawMath = () => {
+            box.innerHTML = `
+              <div class="flex items-center justify-between text-xs opacity-80 mb-2">
+                <span>算术清醒任务</span>
+                <span class="font-num">${solved} / 2 已完成</span>
+              </div>
+              <div id="math-expr" class="font-num text-3xl font-semibold my-2">${cur.q} = <span class="border-b border-white/60 px-2">${typed || '?'}</span></div>
+              <div class="grid grid-cols-3 gap-2 mt-4">
+                ${[1,2,3,4,5,6,7,8,9,'退格',0,'确认'].map((k) => `
+                  <button data-mk="${k}" class="py-2.5 rounded-xl text-sm font-num font-medium transition cursor-pointer ${
+                    k === '确认' ? 'bg-amber-200 text-neutral-900 hover:bg-amber-100' : 'bg-white/15 hover:bg-white/25 text-white'
+                  }">${k}</button>
+                `).join('')}
+              </div>
+            `;
+            box.querySelectorAll('[data-mk]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const k = btn.dataset.mk;
+                audioEngine.playTick();
+                if (k === '退格') typed = typed.slice(0, -1);
+                else if (k === '确认') {
+                  if (Number(typed) === cur.ans && typed !== '') {
+                    solved++;
+                    typed = '';
+                    if (solved >= 2) { completeWakeSuccess('头脑已清醒，新的一天顺利启程。'); return; }
+                    cur = makeQ();
+                  } else {
+                    typed = '';
+                    const expr = $('#math-expr');
+                    expr.classList.add('shake');
+                    setTimeout(() => expr?.classList.remove('shake'), 380);
+                  }
+                } else if (typed.length < 4) {
+                  typed += k;
+                }
+                drawMath();
+              });
+            });
+          };
+          drawMath();
+
+        } else if (type === 'breath') {
+          let running = false;
+          let cycleCount = 0;
+          const totalCycles = 2;
+
+          box.innerHTML = `
+            <div class="text-xs opacity-80 mb-3">节律呼吸唤醒 · 完成 ${totalCycles} 轮</div>
+            <div class="relative w-36 h-36 mx-auto my-3 flex items-center justify-center">
+              <div id="breath-circle" class="breath-orb w-24 h-24 rounded-full bg-amber-200/35 border-2 border-amber-100/80 flex items-center justify-center shadow-lg">
+                <span id="breath-text" class="text-xs font-medium">点击开始</span>
+              </div>
+            </div>
+            <div id="breath-sub" class="text-xs opacity-75 mb-4">吸气 4 秒 → 屏息 2 秒 → 呼气 4 秒</div>
+            <button id="btn-breath-start" class="px-6 py-2 rounded-full text-xs font-medium bg-amber-200 text-neutral-900 hover:bg-amber-100 transition cursor-pointer">开始跟随呼吸</button>
+          `;
+
+          const startBtn = $('#btn-breath-start');
+          startBtn.addEventListener('click', () => {
+            if (running) return;
+            running = true;
+            startBtn.classList.add('hidden');
+            const orb = $('#breath-circle');
+            const txt = $('#breath-text');
+            const sub = $('#breath-sub');
+
+            const runOneCycle = () => {
+              txt.textContent = '深吸气';
+              sub.textContent = `第 ${cycleCount + 1}/${totalCycles} 轮 · 缓缓吸入清晨空气`;
+              orb.style.transform = 'scale(1.38)';
+              const t1 = setTimeout(() => {
+                txt.textContent = '轻屏息';
+                sub.textContent = `第 ${cycleCount + 1}/${totalCycles} 轮 · 感受胸腔舒展`;
+                const t2 = setTimeout(() => {
+                  txt.textContent = '慢呼气';
+                  sub.textContent = `第 ${cycleCount + 1}/${totalCycles} 轮 · 松开双肩与眉头`;
+                  orb.style.transform = 'scale(0.88)';
+                  const t3 = setTimeout(() => {
+                    cycleCount++;
+                    if (cycleCount >= totalCycles) {
+                      completeWakeSuccess('呼吸平稳而清醒，迎接温暖清晨。');
+                    } else {
+                      runOneCycle();
+                    }
+                  }, 3200);
+                  wake.challengeTimers.push(t3);
+                }, 1800);
+                wake.challengeTimers.push(t2);
+              }, 3200);
+              wake.challengeTimers.push(t1);
+            };
+            runOneCycle();
+          });
+
+        } else if (type === 'memory') {
+          let seq = [];
+          while (seq.length < 4) {
+            const n = Math.floor(Math.random() * 9);
+            if (!seq.includes(n)) seq.push(n);
+          }
+          let userIdx = 0;
+          let accepting = false;
+
+          box.innerHTML = `
+            <div class="flex items-center justify-between text-xs opacity-80 mb-3">
+              <span>记忆星阵</span>
+              <span id="mem-status">记住亮起顺序</span>
+            </div>
+            <div id="mem-grid" class="grid grid-cols-3 gap-2.5 max-w-[216px] mx-auto my-2">
+              ${Array.from({ length: 9 }, (_, i) => `
+                <button data-cell="${i}" class="h-14 rounded-2xl bg-white/12 border border-white/20 transition cursor-pointer hover:bg-white/20"></button>
+              `).join('')}
+            </div>
+            <button id="btn-mem-replay" class="mt-3 text-xs underline opacity-80 hover:opacity-100 cursor-pointer">重播星光顺序</button>
+          `;
+
+          const flashCell = (idx, ms = 420) => {
+            const btn = box.querySelector(`[data-cell="${idx}"]`);
+            if (!btn) return;
+            btn.style.backgroundColor = '#fde68a';
+            btn.style.boxShadow = '0 0 18px rgba(253,230,138,0.8)';
+            if (!wake.muted) {
+              const ctx = audioEngine.ensureCtx();
+              if (ctx) audioEngine.playChimeNote(440 + idx * 55, ctx.destination, 0.08, 0.45);
+            }
+            const t = setTimeout(() => {
+              btn.style.backgroundColor = '';
+              btn.style.boxShadow = '';
+            }, ms);
+            wake.challengeTimers.push(t);
+          };
+
+          const playSeq = () => {
+            accepting = false;
+            userIdx = 0;
+            $('#mem-status').textContent = '仔细观看星光…';
+            seq.forEach((cell, i) => {
+              const t = setTimeout(() => flashCell(cell, 420), 400 + i * 560);
+              wake.challengeTimers.push(t);
+            });
+            const endT = setTimeout(() => {
+              accepting = true;
+              $('#mem-status').textContent = '请按顺序点击 4 颗星';
+            }, 400 + seq.length * 560 + 200);
+            wake.challengeTimers.push(endT);
+          };
+
+          box.querySelectorAll('[data-cell]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              if (!accepting) return;
+              const idx = Number(btn.dataset.cell);
+              if (idx === seq[userIdx]) {
+                flashCell(idx, 260);
+                userIdx++;
+                if (userIdx >= seq.length) {
+                  accepting = false;
+                  const doneT = setTimeout(() => completeWakeSuccess('记忆清晰在线，早安！'), 350);
+                  wake.challengeTimers.push(doneT);
+                }
+              } else {
+                $('#mem-status').textContent = '顺序有误，重新提示…';
+                const g = $('#mem-grid');
+                g.classList.add('shake');
+                const t = setTimeout(() => { g.classList.remove('shake'); playSeq(); }, 600);
+                wake.challengeTimers.push(t);
+              }
+            });
+          });
+          $('#btn-mem-replay').addEventListener('click', playSeq);
+          playSeq();
+        }
+      }
+
+      function openWakeOverlay(alarm, isDemo = false) {
+        closeEditor();
+        $('#standby-overlay').classList.add('hidden');
+        wake.active = true;
+        wake.alarm = alarm;
+        wake.isDemo = isDemo;
+        wake.muted = false;
+        wake.progress = isDemo ? 32 : 8;
+        wake.snoozeQuota = 3;
+
+        const now = new Date();
+        $('#wake-clock-big').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        $('#wake-alarm-label').textContent = alarm?.label || '晨间唤醒';
+        $('#wake-mode-badge').textContent = isDemo ? '晨光唤醒模拟演示' : '闹钟响铃中';
+        $('#wake-demo-bar').classList.toggle('hidden', !isDemo);
+        $('#wake-sunrise-scrub').value = String(wake.progress);
+        $('#wake-progress-val').textContent = `${Math.round(wake.progress)}%`;
+        $('#btn-wake-mute').textContent = '静音';
+        $('#btn-wake-snooze').classList.toggle('hidden', alarm && alarm.snooze === false);
+        $('#btn-wake-snooze').textContent = '再眯 9 分钟（剩 3 次）';
+
+        const ov = $('#wake-overlay');
+        ov.classList.remove('hidden');
+        ov.classList.add('flex');
+
+        audioEngine.startRing(alarm?.ringtone || 'chime', isDemo ? 2.5 : 8);
+        drawSunriseCanvas();
+        renderWakeChallenge(alarm?.challenge || 'breath');
+
+        clearInterval(wake.autoRamp);
+        wake.autoRamp = setInterval(() => {
+          if (!wake.active || wake.progress >= 100) return;
+          wake.progress = Math.min(100, wake.progress + (isDemo ? 0.6 : 0.9));
+          $('#wake-sunrise-scrub').value = String(Math.round(wake.progress));
+          $('#wake-progress-val').textContent = `${Math.round(wake.progress)}%`;
+          drawSunriseCanvas();
+        }, 350);
+      }
+
+      function closeWakeOverlay() {
+        wake.active = false;
+        clearInterval(wake.autoRamp);
+        clearChallengeTimers();
+        audioEngine.stopRing();
+        const ov = $('#wake-overlay');
+        ov.classList.add('hidden');
+        ov.classList.remove('flex');
+      }
+
+      /* ============================================================
+         NAVIGATION & GLOBAL EVENTS
+      ============================================================ */
+      function switchTab(tab) {
+        state.activeTab = tab;
+        $$('.nav-tab').forEach((btn) => {
+          const on = btn.dataset.tab === tab;
+          btn.className = btn.closest('nav.md\\:hidden')
+            ? `nav-tab px-4 py-1.5 rounded-full text-xs font-medium transition-all ease-spring whitespace-nowrap shrink-0 cursor-pointer ${
+                on ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)]'
+              }`
+            : `nav-tab px-4 py-1.5 rounded-full text-xs font-medium transition-all ease-spring whitespace-nowrap cursor-pointer ${
+                on ? 'bg-[var(--primary)] text-[var(--primary-foreground)] shadow-sm' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+              }`;
+        });
+        ['dial', 'alarms', 'nap', 'sound'].forEach((id) => {
+          $(`#view-${id}`).classList.toggle('hidden', id !== tab);
+        });
+        if (tab === 'dial') { renderDial(); renderSleepCycleChips(); }
+        if (tab === 'alarms') renderAlarmsPage();
+        if (tab === 'sound') { renderMixerTracks(); renderMusicLibrary(); }
+      }
+
+      function checkRealAlarms() {
+        if (wake.active) return;
+        const now = new Date();
+        if (now.getSeconds() > 2) return;
+        const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}`;
+        if (state.lastTriggeredKey === key) return;
+        for (const alm of state.alarms) {
+          if (!alm.enabled) continue;
+          const matchesDay = !alm.days || alm.days.length === 0 || alm.days.includes(now.getDay());
+          if (matchesDay && alm.hour === now.getHours() && alm.minute === now.getMinutes()) {
+            state.lastTriggeredKey = key;
+            if (!alm.days || alm.days.length === 0) {
+              alm.enabled = false;
+              saveState();
+              renderAlarmQueue();
+              renderAlarmsPage();
+            }
+            openWakeOverlay(alm, false);
+            break;
+          }
+        }
+      }
+
+      function wireEvents() {
+        // Tabs
+        $$('.nav-tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+        $('#btn-go-all-alarms').addEventListener('click', () => switchTab('alarms'));
+
+        // Dial mode
+        $('#dial-mode-alarm').addEventListener('click', () => { state.dialMode = 'alarm'; renderDial(); });
+        $('#dial-mode-live').addEventListener('click', () => { state.dialMode = 'live'; renderDial(); });
+
+        // Tick sound toggle
+        const syncTickUI = () => {
+          $('#tick-icon-on').classList.toggle('hidden', !state.tickSound);
+          $('#tick-icon-off').classList.toggle('hidden', state.tickSound);
+          $('#tick-label').textContent = state.tickSound ? '表声' : '静音';
+        };
+        syncTickUI();
+        $('#btn-tick-sound').addEventListener('click', () => {
+          state.tickSound = !state.tickSound;
+          syncTickUI();
+          saveState();
+          if (state.tickSound) audioEngine.playTick();
+        });
+
+        // Dial nudges
+        $$('.dial-nudge').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.dialMode = 'alarm';
+            state.dialMinutes = (state.dialMinutes + Number(b.dataset.nudge) + 1440) % 1440;
+            audioEngine.playTick();
+            saveState(); renderDial(); renderSleepCycleChips();
+          });
+        });
+
+        // Quick save alarm from dial
+        $('#btn-quick-save-alarm').addEventListener('click', () => {
+          openEditor(null, state.dialMinutes);
+        });
+        $('#btn-new-alarm-dial').addEventListener('click', () => openEditor(null, state.dialMinutes));
+        $('#btn-create-alarm').addEventListener('click', () => openEditor(null, state.dialMinutes));
+        $('#btn-reset-demo-alarms').addEventListener('click', () => {
+          state.alarms = structuredClone(DEFAULT_ALARMS);
+          saveState();
+          renderAlarmsPage(); renderAlarmQueue(); renderSpotlightAndHeader();
+          showToast('已恢复示例闹钟');
+        });
+
+        // Editor modal controls
+        $('#btn-editor-close').addEventListener('click', closeEditor);
+        $('#btn-editor-cancel').addEventListener('click', closeEditor);
+        $('#editor-modal').addEventListener('click', (e) => { if (e.target.id === 'editor-modal') closeEditor(); });
+        $$('.ed-nudge').forEach((b) => {
+          b.addEventListener('click', () => {
+            const [hh, mm] = ($('#editor-time').value || '07:00').split(':').map(Number);
+            const total = (hh * 60 + mm + Number(b.dataset.edNudge) + 1440) % 1440;
+            $('#editor-time').value = formatHM(total);
+          });
+        });
+        $$('.label-chip').forEach((b) => {
+          b.addEventListener('click', () => { $('#editor-label').value = b.textContent; });
+        });
+        $$('.day-group').forEach((b) => {
+          b.addEventListener('click', () => {
+            editorDraft.days = b.dataset.days ? b.dataset.days.split(',').map(Number) : [];
+            renderEditorChoices();
+          });
+        });
+        $('#editor-snooze-toggle').addEventListener('click', () => {
+          editorDraft.snooze = !editorDraft.snooze;
+          toggleElementStyle($('#editor-snooze-toggle'), editorDraft.snooze);
+        });
+        $('#btn-editor-delete').addEventListener('click', () => {
+          if (!editingId) return;
+          state.alarms = state.alarms.filter((a) => a.id !== editingId);
+          saveState();
+          closeEditor();
+          renderAlarmQueue(); renderAlarmsPage(); renderSpotlightAndHeader();
+          showToast('已删除闹钟');
+        });
+        $('#btn-editor-save').addEventListener('click', () => {
+          const [hh, mm] = ($('#editor-time').value || '07:00').split(':').map(Number);
+          editorDraft.hour = hh;
+          editorDraft.minute = mm;
+          editorDraft.label = $('#editor-label').value.trim() || '每日唤醒';
+          editorDraft.sunrise = Number($('#editor-sunrise').value);
+          editorDraft.enabled = true;
+
+          if (editingId) {
+            const idx = state.alarms.findIndex((a) => a.id === editingId);
+            if (idx >= 0) state.alarms[idx] = editorDraft;
+          } else {
+            state.alarms.push(editorDraft);
+          }
+          state.dialMinutes = hh * 60 + mm;
+          saveState();
+          closeEditor();
+          renderDial(); renderSleepCycleChips(); renderAlarmQueue(); renderAlarmsPage(); renderSpotlightAndHeader();
+          showToast(`已保存 ${pad(hh)}:${pad(mm)} 闹钟`);
+        });
+
+        // Demo Wake button
+        $('#btn-demo-wake').addEventListener('click', () => {
+          const sample = state.alarms[0] || DEFAULT_ALARMS[0];
+          openWakeOverlay({ ...sample, hour: Math.floor(state.dialMinutes / 60), minute: state.dialMinutes % 60 }, true);
+        });
+        $('#btn-wake-close').addEventListener('click', closeWakeOverlay);
+        $('#btn-wake-mute').addEventListener('click', () => {
+          wake.muted = !wake.muted;
+          audioEngine.setRingMuted(wake.muted);
+          $('#btn-wake-mute').textContent = wake.muted ? '取消静音' : '静音';
+        });
+        $('#wake-sunrise-scrub').addEventListener('input', (e) => {
+          wake.progress = Number(e.target.value);
+          $('#wake-progress-val').textContent = `${wake.progress}%`;
+          drawSunriseCanvas();
+        });
+        $$('.demo-chal-btn').forEach((b) => {
+          b.addEventListener('click', () => renderWakeChallenge(b.dataset.demoChal));
+        });
+        $('#btn-wake-snooze').addEventListener('click', () => {
+          if (wake.snoozeQuota <= 0) {
+            showToast('贪睡次数已用完，请完成唤醒任务');
+            return;
+          }
+          const minsMap = [9, 5, 3];
+          const dur = minsMap[3 - wake.snoozeQuota] || 3;
+          wake.snoozeQuota--;
+          showToast(`已安排 ${dur} 分钟后再次轻柔唤醒`);
+          closeWakeOverlay();
+        });
+
+        // Standby controls
+        $('#btn-open-standby').addEventListener('click', () => {
+          const ov = $('#standby-overlay');
+          ov.classList.remove('hidden');
+          ov.classList.add('flex');
+          nativeBridge.keepScreenOn(true);
+          applyStandbyFace(state.standbyFace);
+          $('#standby-brightness').value = String(state.standbyBrightness);
+          $('#standby-dimmer').style.opacity = String((100 - state.standbyBrightness) / 100 * 0.82);
+        });
+        $('#btn-close-standby').addEventListener('click', () => {
+          nativeBridge.keepScreenOn(false);
+          $('#standby-overlay').classList.add('hidden');
+          $('#standby-overlay').classList.remove('flex');
+        });
+
+        // Music Library & Editor category switchers + Local audio import
+        $$('.ed-cat-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.editorRtCat = b.dataset.edCat;
+            renderEditorChoices();
+          });
+        });
+        $$('.lib-cat-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.musicCat = b.dataset.libCat;
+            renderMusicLibrary();
+          });
+        });
+        const customInput = $('#custom-audio-input');
+        if (customInput) {
+          customInput.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            if (file.size > 25 * 1024 * 1024) {
+              showToast('音频文件请控制在 25MB 以内');
+              return;
+            }
+            const id = 'custom_' + Date.now();
+            const cleanName = file.name.replace(/\.[^/.]+$/, '').slice(0, 28) || '自定义音频';
+            const sizeLabel = file.size > 1024 * 1024
+              ? `${(file.size / 1024 / 1024).toFixed(1)} MB`
+              : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+            try {
+              await customAudioDB.put(id, file);
+              state.customTracks.unshift({ id, name: cleanName, sizeLabel });
+              state.musicCat = 'custom';
+              saveState();
+              renderMusicLibrary();
+              showToast(`已导入本地音频「${cleanName}」`);
+            } catch {
+              showToast('浏览器存储空间不足，导入失败');
+            }
+          });
+        }
+        $$('.standby-face-btn').forEach((b) => {
+          b.addEventListener('click', () => applyStandbyFace(b.dataset.face));
+        });
+        $('#standby-brightness').addEventListener('input', (e) => {
+          state.standbyBrightness = Number(e.target.value);
+          $('#standby-dimmer').style.opacity = String((100 - state.standbyBrightness) / 100 * 0.82);
+          saveState();
+        });
+
+        // Power nap controls
+        $$('.nap-preset').forEach((b) => b.addEventListener('click', () => setNapMinutes(Number(b.dataset.nap))));
+        $('#nap-duration-slider').addEventListener('input', (e) => setNapMinutes(Number(e.target.value)));
+        $('#btn-nap-toggle').addEventListener('click', () => {
+          if (nap.running) {
+            nap.running = false;
+            cancelAnimationFrame(nap.raf);
+            $('#nap-status-label').textContent = '已暂停';
+          } else {
+            if (nap.remainingSec <= 0) nap.remainingSec = nap.totalSec;
+            nap.endAt = Date.now() + nap.remainingSec * 1000;
+            nap.running = true;
+            $('#nap-status-label').textContent = '闭上双眼，放慢呼吸…';
+            const amb = $('#nap-ambience-select').value;
+            if (amb !== 'none') {
+              Object.keys(state.trackVols).forEach((k) => state.trackVols[k] = 0);
+              state.trackVols[amb] = 60;
+              audioEngine.startMixer();
+              audioEngine.updateMixerVolumes();
+              updateMixerButton();
+            }
+            nap.raf = requestAnimationFrame(napTick);
+          }
+          updateNapUI();
+        });
+        $('#btn-nap-reset').addEventListener('click', () => {
+          setNapMinutes(Number($('#nap-duration-slider').value));
+          audioEngine.stopMixer(0.5);
+          updateMixerButton();
+        });
+        $('#btn-nap-test-finish').addEventListener('click', () => {
+          openWakeOverlay({
+            id: 'nap_test', hour: new Date().getHours(), minute: new Date().getMinutes(),
+            label: '午后小憩完成', ringtone: 'chime', sunrise: 15, challenge: 'slide', snooze: false
+          }, true);
+        });
+
+        // Mixer controls
+        $('#btn-mixer-master').addEventListener('click', () => {
+          if (audioEngine.mixerRunning) {
+            audioEngine.stopMixer(0.45);
+          } else {
+            const hasAny = Object.values(state.trackVols).some((v) => v > 0);
+            if (!hasAny) state.trackVols.rain = 55;
+            renderMixerTracks();
+            audioEngine.startMixer();
+          }
+          updateMixerButton();
+        });
+        $('#mixer-master-vol').value = String(state.mixerMasterVol);
+        $('#mixer-master-vol-val').textContent = `${state.mixerMasterVol}%`;
+        $('#mixer-master-vol').addEventListener('input', (e) => {
+          state.mixerMasterVol = Number(e.target.value);
+          $('#mixer-master-vol-val').textContent = `${state.mixerMasterVol}%`;
+          audioEngine.updateMixerVolumes();
+          saveState();
+        });
+        $$('.sound-preset').forEach((b) => {
+          b.addEventListener('click', () => {
+            const preset = SOUND_PRESETS[b.dataset.preset];
+            if (!preset) return;
+            state.trackVols = { ...preset };
+            renderMixerTracks();
+            if (b.dataset.preset === 'silent') {
+              audioEngine.stopMixer(0.4);
+            } else {
+              if (!audioEngine.mixerRunning) audioEngine.startMixer();
+              audioEngine.updateMixerVolumes();
+            }
+            updateMixerButton();
+            saveState();
+            showToast(`已切换声景：${b.textContent}`);
+          });
+        });
+        const highlightSleepTimer = (activeMins) => {
+          $$('.sleep-timer-btn').forEach((btn) => {
+            const on = Number(btn.dataset.timer) === activeMins;
+            btn.style.borderColor = on ? '#e07a38' : 'var(--border)';
+            btn.style.backgroundColor = on ? 'rgba(224,122,56,0.12)' : 'var(--background)';
+            btn.style.color = on ? '#e07a38' : 'var(--foreground)';
+          });
+        };
+        highlightSleepTimer(0);
+        $$('.sleep-timer-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            const mins = Number(b.dataset.timer);
+            highlightSleepTimer(mins);
+            clearInterval(sleepTimerHandle);
+            if (mins === 0) {
+              sleepTimerEnd = 0;
+              $('#sleep-timer-countdown').textContent = '未开启';
+              return;
+            }
+            sleepTimerEnd = Date.now() + mins * 60000;
+            if (!audioEngine.mixerRunning) { audioEngine.startMixer(); updateMixerButton(); }
+            showToast(`声景将在 ${mins} 分钟后渐隐关闭`);
+            sleepTimerHandle = setInterval(() => {
+              const left = sleepTimerEnd - Date.now();
+              if (left <= 0) {
+                clearInterval(sleepTimerHandle);
+                highlightSleepTimer(0);
+                $('#sleep-timer-countdown').textContent = '已自动关闭';
+                audioEngine.stopMixer(4);
+                updateMixerButton();
+              } else {
+                const m = Math.floor(left / 60000);
+                const s = Math.floor((left % 60000) / 1000);
+                $('#sleep-timer-countdown').textContent = `${pad(m)}:${pad(s)}`;
+              }
+            }, 500);
+          });
+        });
+
+        // Keyboard Escape closes overlays
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            if (!$('#editor-modal').classList.contains('hidden')) closeEditor();
+            else if (!$('#standby-overlay').classList.contains('hidden')) {
+              $('#standby-overlay').classList.add('hidden');
+              $('#standby-overlay').classList.remove('flex');
+            } else if (wake.active) closeWakeOverlay();
+          }
+        });
+
+        // Live theme switch redraw
+        window.addEventListener('themechange', () => {
+          renderDial();
+          drawMixerCanvas();
+          if (wake.active) drawSunriseCanvas();
+          nativeBridge.setThemeLight(isLightTheme());
+        });
+        window.addEventListener('resize', () => {
+          if (wake.active) drawSunriseCanvas();
+        });
+      }
+
+      // Hook invoked by Android AlarmReceiver -> MainActivity on exact alarm wakeup
+      window.__onNativeAlarmTrigger = (id, label, ringtone) => {
+        const match = state.alarms.find((a) => a.id === id);
+        if (match) {
+          if (!match.days || match.days.length === 0) {
+            match.enabled = false;
+            saveState();
+            renderAlarmQueue();
+            renderAlarmsPage();
+          }
+          openWakeOverlay(match, false);
+        } else {
+          openWakeOverlay({
+            id: id || 'native_wake',
+            hour: new Date().getHours(),
+            minute: new Date().getMinutes(),
+            label: label || '晨曦唤醒',
+            ringtone: ringtone || 'ios_marimba',
+            sunrise: 15,
+            challenge: 'breath',
+            snooze: true
+          }, false);
+        }
+      };
+
+      // Android hardware Back button handler
+      window.__onAndroidBack = () => {
+        if (!$('#editor-modal').classList.contains('hidden')) { closeEditor(); return true; }
+        if (!$('#standby-overlay').classList.contains('hidden')) {
+          nativeBridge.keepScreenOn(false);
+          $('#standby-overlay').classList.add('hidden');
+          $('#standby-overlay').classList.remove('flex');
+          return true;
+        }
+        if (wake.active) { closeWakeOverlay(); return true; }
+        if (state.activeTab !== 'dial') { switchTab('dial'); return true; }
+        return false;
+      };
+
+      /* ============================================================
+         BOOT & ANIMATION LOOP
+      ============================================================ */
+      buildDialTicks();
+      buildStandbyAnalogTicks();
+      setupDialInteractions();
+      wireEvents();
+      setNapMinutes(20);
+      renderMixerTracks();
+      renderMusicLibrary();
+      renderAlarmQueue();
+      renderAlarmsPage();
+      renderSpotlightAndHeader();
+      switchTab('dial');
+      nativeBridge.setThemeLight(isLightTheme());
+      nativeBridge.syncAlarms();
+
+      // 1-second clock heartbeat
+      setInterval(() => {
+        renderSpotlightAndHeader();
+        updateStandbyClock();
+        checkRealAlarms();
+        if (wake.active) {
+          const now = new Date();
+          $('#wake-clock-big').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        }
+      }, 1000);
+
+      // Gentle ambient animation loop (twinkling stars, live seconds sweep, soundscape wave)
+      function animate() {
+        if (!document.hidden) {
+          if (state.activeTab === 'dial') {
+            if (state.dialMode === 'live') renderDial();
+            else drawSkyCanvas(state.dialMinutes);
+          } else if (state.activeTab === 'sound') {
+            drawMixerCanvas();
+          }
+        }
+        requestAnimationFrame(animate);
+      }
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
